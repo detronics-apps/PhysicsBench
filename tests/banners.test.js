@@ -967,3 +967,28 @@ test('every sheet the menu opens has a name of its own', () => {
   }
   assert.match(main, /if \(target\.kind === 'sky'\) return fluidById/, 'only the sky is named after the fluid');
 });
+
+test('each object opens its own panel, not the first one\u2019s', () => {
+  /*
+   * The main object is held in named parameters and the extras in a list, and
+   * "the object" meant the main one wherever it was asked for - so tapping a
+   * second object opened the *first* object's fields and edited that instead.
+   * The per-object editor already existed inside the list; it just was not
+   * reachable on its own.
+   */
+  const bench = read('../js/ui/bench.js');
+  const fn = bench.match(/export function sheet\(ctx, target\) \{[\s\S]*?\n\}/)[0];
+  assert.match(fn, /target\.id !== 'main'/, 'the sheet asks which object');
+  assert.match(fn, /objectEditor\(ctx, extra\)/, 'and builds that one\u2019s fields');
+  assert.match(fn, /objectSection\(ctx, object, f\)/, 'while the main one keeps its own panel');
+
+  // One set of fields, not two: the sidebar renders the same function.
+  const list = bench.match(/function objectsSection\(ctx\) \{[\s\S]*?\n\}/)[0];
+  assert.match(list, /objectEditor\(ctx, selected\)/);
+
+  // And the push is the main object's; an extra is given motion by its own
+  // starting velocity, so a Force button on it would open an empty panel.
+  assert.match(fn, /f\.has\('applied'\) && !extra/);
+  const main = read('../js/main.js');
+  assert.match(main, /canPush: state\.selectedId === 'main'/);
+});

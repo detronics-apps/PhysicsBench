@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.20.0
+
+### Each object opens its own settings
+
+Tapping a second object opened the **first** object's panel. Changing the mass there changed the
+first object, while the one you had tapped sat unchanged on the bench — the worst kind of bug,
+because it looks like it worked.
+
+The cause is that the two are held differently: the main object in named parameters, the extras in
+a list. "The object" meant the main one wherever it was asked for. The per-object editor already
+existed inside the sidebar's list and simply was not reachable on its own; it is now what the sheet
+builds, so there is still exactly one set of fields rather than two to keep in step.
+
+The heading carries the number — **Object 2 · Sphere · 3.00 kg** — because two identical headings
+over two different objects is the confusion the panel exists to clear up. It also keeps up while
+you type: the panel is left alone mid-edit so nothing is pulled out from under the caret, but its
+title is now rewritten in place, which it was not.
+
+And an extra object has no **Force** button. The push is the main object's — it is the force this
+bench applies, and there is one of it. An extra object is given motion through its own starting
+velocity, in the panel above, so a Force button there would have opened an empty card.
+
 ## 1.19.0
 
 ### The camera cannot be outrun

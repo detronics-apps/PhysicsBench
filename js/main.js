@@ -75,7 +75,7 @@ import * as bench from './ui/bench.js';
 
 /** Bumped on every release. Read it before debugging anything: a stale cache
  *  serving yesterday's build has cost more time here than any actual bug. */
-export const APP_VERSION = '1.19.0';
+export const APP_VERSION = '1.20.0';
 
 const dom = {};
 let sim = { scenario: null, world: null, recorder: createRecorder(), key: '' };
@@ -1701,7 +1701,14 @@ export function render({ controls = true } = {}) {
       leave: () => setLayout('page'),
       openSheet: openSheetAt,
       closeSheet: () => { setSheet(null); render(); },
-      grabMove: grabMove,
+      grabMove,
+      /*
+       * The push belongs to the main object — it is the force this bench
+       * applies, and there is one of it. An extra object is given motion
+       * through its own starting velocity, so offering it a Force button
+       * would be a button that opens an empty panel.
+       */
+      canPush: state.selectedId === 'main' && !!sim.scenario?.features?.has('applied'),
       // What this step has, so the menu can never offer a wall on a step that
       // cannot draw one. The same set the sidebar is built from.
       features: sim.scenario?.features ?? new Set(),
@@ -2023,6 +2030,17 @@ function sheetTitle(target) {
   if (target.kind === 'body') {
     const body = world.bodies.find((b) => b.id === target.id);
     if (!body) return 'Selected';
+    /*
+     * Numbered, when it is one of several. "Sphere · 1.20 kg" twice over is
+     * two identical headings for two different objects, which is exactly the
+     * confusion this panel exists to clear up.
+     */
+    const extras = state.bench.objects || [];
+    const n = extras.findIndex((o) => o.id === body.id);
+    if (n >= 0) {
+      const name = shapeById(body.shapeId)?.label || 'Object';
+      return `Object ${n + 2} · ${name} · ${fmtFixed(body.mass, body.mass < 10 ? 2 : 0)} kg`;
+    }
     /*
      * The shape, then the mass — not `body.label`, which *is* the mass, and
      * produced "1.31 kg · 1.31 kg" the first time this ran.

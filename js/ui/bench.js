@@ -104,9 +104,27 @@ export function sheet(ctx, target) {
    * a sheet is open — walking back from the playground to the fluid step with
    * a wall selected — and an empty panel reads as something failing to load.
    */
+  /*
+   * Which object. The main one and the extras are held differently — the main
+   * one in named parameters, the extras in a list — and the panel for each is
+   * built by the function that already edits it. Tapping a second object used
+   * to open the *first* object's panel, because "the object" meant the main
+   * one wherever it was asked for.
+   */
+  const extra = target?.kind === 'body' && target.id && target.id !== 'main'
+    ? (p.objects || []).find((o) => o.id === target.id)
+    : null;
+
   const build = {
-    object: () => objectSection(ctx, object, f),
-    push: () => (f.has('applied') ? pushSection(ctx) : null),
+    object: () => (extra
+      ? el('div', { class: 'object-edit' }, objectEditor(ctx, extra))
+      : objectSection(ctx, object, f)),
+    /*
+     * The push is the main object's: it is the force this bench applies, and
+     * there is one of it. An extra object is given motion through its own
+     * starting velocity, which is in the panel above.
+     */
+    push: () => (f.has('applied') && !extra ? pushSection(ctx) : null),
     world: () => (f.has('planet') ? worldSection(ctx) : null),
     surface: () => (f.has('ground') && !ctx.space ? surfaceSection(ctx) : null),
     fluid: () => (f.has('fluid') ? fluidSection(ctx, object) : null),
@@ -839,33 +857,18 @@ function fluidSection(ctx, object) {
  * are the ones you did not plan. Selecting a row opens the full editor for that
  * object below it — twenty expanded editors would be a scroll bar, not a panel.
  */
-function objectsSection(ctx) {
-  const { params: p, state } = ctx;
-  const extras = p.objects || [];
-  const selected = extras.find((o) => o.id === state.selectedId) || null;
-
-  const rows = extras.map((o, i) => {
-    const described = describeObject({ shapeId: o.shapeId, size: o.size, mass: o.mass });
-    return el('div', {
-      class: `object-row${state.selectedId === o.id ? ' is-selected' : ''}`,
-    }, [
-      el('span', { class: 'object-row__swatch', style: { background: `var(--body-${(i % 3) + 1})` } }),
-      el('button', {
-        class: 'link-btn object-row__name', type: 'button',
-        'data-field': `object:${o.id}`,
-        on: { click: () => ctx.selectBody(o.id) },
-      }, [
-        el('span', { text: `Object ${i + 2} · ${shapeLabel(o.shapeId)}` }),
-        el('span', {
-          class: 'object-row__meta',
-          text: `${fmtFixed(o.mass, 2)} kg · ${fmtFixed(o.size, 2)} m · ${fmtFixed(described.density, 0)} kg/m³`,
-        }),
-      ]),
-      button('Remove', () => ctx.removeObject(o.id), { small: true, title: 'Take this object off the bench' }),
-    ]);
-  });
-
-  const editor = selected ? el('div', { class: 'object-edit' }, [
+/**
+ * The controls for one of the extra objects.
+ *
+ * Its own function because it is reached two ways: the sidebar renders it
+ * under the list, and Interactive opens it on its own when that object is
+ * tapped. One set of fields, not two — the main object already has a separate
+ * panel, and three ways to edit an object would be three things to keep in
+ * step.
+ */
+function objectEditor(ctx, selected) {
+  const { params: p } = ctx;
+  return [
     numberField('Mass', selected.mass, (v) => ctx.setObject(selected.id, { mass: v }), {
       unit: 'kg', min: 0.001, max: 1e6, step: 0.5, key: `o:mass:${selected.id}`,
     }),
@@ -901,7 +904,38 @@ function objectsSection(ctx) {
         + 'it is running they are no longer a description of anything on screen, so '
         + 'they wait for the next reset — everything else takes effect immediately.',
     }),
-  ]) : null;
+  ];
+}
+
+function objectsSection(ctx) {
+  const { params: p, state } = ctx;
+  const extras = p.objects || [];
+  const selected = extras.find((o) => o.id === state.selectedId) || null;
+
+  const rows = extras.map((o, i) => {
+    const described = describeObject({ shapeId: o.shapeId, size: o.size, mass: o.mass });
+    return el('div', {
+      class: `object-row${state.selectedId === o.id ? ' is-selected' : ''}`,
+    }, [
+      el('span', { class: 'object-row__swatch', style: { background: `var(--body-${(i % 3) + 1})` } }),
+      el('button', {
+        class: 'link-btn object-row__name', type: 'button',
+        'data-field': `object:${o.id}`,
+        on: { click: () => ctx.selectBody(o.id) },
+      }, [
+        el('span', { text: `Object ${i + 2} · ${shapeLabel(o.shapeId)}` }),
+        el('span', {
+          class: 'object-row__meta',
+          text: `${fmtFixed(o.mass, 2)} kg · ${fmtFixed(o.size, 2)} m · ${fmtFixed(described.density, 0)} kg/m³`,
+        }),
+      ]),
+      button('Remove', () => ctx.removeObject(o.id), { small: true, title: 'Take this object off the bench' }),
+    ]);
+  });
+
+  const editor = selected
+    ? el('div', { class: 'object-edit' }, objectEditor(ctx, selected))
+    : null;
 
   return section(`Other objects (${extras.length} of ${MAX_OBJECTS - 1})`, [
     el('div', { class: 'objects' }, rows.length ? rows : [el('p', { class: 'muted', text: 'Nothing else on the bench yet.' })]),

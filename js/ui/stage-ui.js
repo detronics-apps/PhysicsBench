@@ -350,9 +350,11 @@ function satellites(actions) {
 
   return el('div', { class: 'satellites', id: 'satellites', hidden: true }, [
     arm('up', '▲', 'Properties', 'object', () => actions.openSheet('object')),
-    arm('right', '▶', 'Force', 'push', () => actions.openSheet('push')),
+    actions.canPush
+      ? arm('right', '▶', 'Force', 'push', () => actions.openSheet('push'))
+      : null,
     handle,
-  ]);
+  ].filter(Boolean));
 }
 
 /**
@@ -461,7 +463,18 @@ export function renderStageUI(host, spec) {
   for (const node of stageFurniture(spec)) host.appendChild(node);
   host.appendChild(satellites(spec.actions));
 
-  if (keep) { host.appendChild(keep); return; }
+  if (keep) {
+    /*
+     * The panel itself is left alone, but its heading still has to tell the
+     * truth: it carries the mass, and the mass is what is being typed. Set as
+     * text on the node that is already there rather than by rebuilding it, so
+     * nothing the caret is in gets replaced.
+     */
+    const title = keep.querySelector('.sheet__title');
+    if (title && spec.sheet?.title) title.textContent = spec.sheet.title;
+    host.appendChild(keep);
+    return;
+  }
   if (openSheet && spec.sheet) {
     buildSheet(host, {
       title: spec.sheet.title,

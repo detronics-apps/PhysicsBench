@@ -595,8 +595,13 @@ export const categories = () => [...new Set(HOWTOS.map((h) => h.category))];
  */
 export const WHATS_NEW = {
   title: "What's new",
-  version: '1.19.0',
+  version: '1.20.0',
   body: [
+    ['Each object opens its own settings',
+      'Tapping a second object opened the first one’s panel, so you were editing the wrong '
+      + 'thing. Every object now opens its own fields, with its number in the heading — '
+      + '"Object 2 · Sphere · 3.00 kg" — so there is no doubt which one you have '
+      + 'got hold of.'],
     ['The camera cannot be outrun',
       'It still lets the object travel across the screen before it reacts — but it follows '
       + 'harder the nearer the edge the object gets, so a fast one is led rather than lost. '
