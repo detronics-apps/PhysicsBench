@@ -125,7 +125,7 @@ export const HOWTOS = [
     title: 'Load an example',
     category: 'Getting going',
     steps: [
-      'Click "Examples" at the right-hand end of the step bar.',
+      'Click "Examples" just after the seven steps in the step bar.',
       'Each card shows the scene as it will look, with a line on what it shows.',
       'Press "Load this".',
       'Read the note at the bottom of the page: what to try, what to watch, and the point of it.',
@@ -595,8 +595,12 @@ export const categories = () => [...new Set(HOWTOS.map((h) => h.category))];
  */
 export const WHATS_NEW = {
   title: "What's new",
-  version: '1.20.0',
+  version: '1.20.1',
   body: [
+    ['How to use sits at the end of the step bar',
+      'The step bar now reads the seven steps, then Examples and Things to find, then a line '
+      + 'and How to use on its own at the end — the tab about the app, fenced off from the '
+      + 'subject, the same as in every Detronics app.'],
     ['Each object opens its own settings',
       'Tapping a second object opened the first one’s panel, so you were editing the wrong '
       + 'thing. Every object now opens its own fields, with its number in the heading — '

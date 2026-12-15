@@ -1283,6 +1283,10 @@ summary:hover .gear { color: var(--accent-strong); }
    every tab has said nothing. */
 .stepper__step--aside + .stepper__step--aside { margin-left: 0; }
 .stepper__step--aside + .stepper__step--aside::before { display: none; }
+/* Except before the tabs about the app (skill r14): How to use gets its own
+   rule, at the end of the bar. */
+.stepper__step--aside + .stepper__step--about { margin-left: var(--space-3); }
+.stepper__step--aside + .stepper__step--about::before { display: block; }
 
 /*
  * On a whole-page view, the bench is not merely empty — it is not there.

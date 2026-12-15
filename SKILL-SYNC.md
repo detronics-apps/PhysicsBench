@@ -11,6 +11,8 @@ than a recipient of them.
 
 ## Adopted
 
+- **r14** · Settings and How to sit together after the rule — 2026-12-15 *(v1.20.1; adopted ahead
+  of r11–r13, which are still to check: the revision line above stays at r10 until they are)*
 - **r10** · mobile-first as a standing standard — 2026-11-05 *(both of its unusual items came out
   of this app: the on-screen keyboard read as a rotation, and a panel rebuilt mid-typing)*
 - **r9** · the feature menu, `STORY.md`, revision tracking — 2026-11-05

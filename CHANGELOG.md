@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.20.1
+
+### How to use sits after the last rule
+
+The step bar read *1–7 | Examples · How to use · Things to find*: the guide sat in the middle of the
+subject's own tabs. It now reads *1–7 | Examples · Things to find | How to use* — the tab about the
+app last, behind its own rule (`stepper__step--about`), as the Detronics skill's r14 asks. The
+"Examples" how-to no longer says it is at the right-hand end of the bar.
+
 ## 1.20.0
 
 ### Each object opens its own settings

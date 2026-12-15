@@ -75,7 +75,7 @@ import * as bench from './ui/bench.js';
 
 /** Bumped on every release. Read it before debugging anything: a stale cache
  *  serving yesterday's build has cost more time here than any actual bug. */
-export const APP_VERSION = '1.20.0';
+export const APP_VERSION = '1.20.1';
 
 const dom = {};
 let sim = { scenario: null, world: null, recorder: createRecorder(), key: '' };
@@ -355,32 +355,7 @@ function renderStages() {
   ]));
 
   /*
-   * The guide, fenced off from everything before it.
-   *
-   * The rule separates a change of *kind*, not a change of topic: the seven
-   * steps and the shelf are the subject, and this is about the app. It is last
-   * because that is where anyone who has been let down by an interface looks
-   * for help.
-   *
-   * The rule is drawn once, before the first of the two — `--aside` carries
-   * it, and the CSS drops it on a second one running. A bar with a rule
-   * between every tab has said nothing.
-   */
-  dom.stages.appendChild(el('button', {
-    class: `stepper__step stepper__step--aside${state.page === 'guide' ? ' is-current' : ''}`,
-    type: 'button',
-    role: 'tab',
-    'aria-selected': String(state.page === 'guide'),
-    title: 'How to do anything here — search it in your own words',
-    'data-field': 'page:guide',
-    on: { click: () => showGuide() },
-  }, [
-    el('span', { class: 'stepper__label tab-label--long', text: 'How to use' }),
-    el('span', { class: 'stepper__label tab-label--short', text: 'Guide' }),
-  ]));
-
-  /*
-   * And the things there are to find, beside it.
+   * The things there are to find, beside the examples.
    *
    * Its own tab rather than a section of the guide: somebody who has just
    * found one arrives from the card that told them, and should not land in
@@ -402,6 +377,30 @@ function renderStages() {
       text: `Things to find (${found}/${ACHIEVEMENTS.length})`,
     }),
     el('span', { class: 'stepper__label tab-label--short', text: `Find ${found}/${ACHIEVEMENTS.length}` }),
+  ]));
+
+  /*
+   * The guide, fenced off from everything before it.
+   *
+   * The rule separates a change of *kind*, not a change of topic: the seven
+   * steps, the shelf and the things to find are the subject, and this is
+   * about the app (skill r14: Settings and How to sit after the last rule;
+   * this bench has no settings page). It is last because that is where anyone
+   * who has been let down by an interface looks for help.
+   *
+   * `--about` draws its own rule even straight after an `--aside`.
+   */
+  dom.stages.appendChild(el('button', {
+    class: `stepper__step stepper__step--aside stepper__step--about${state.page === 'guide' ? ' is-current' : ''}`,
+    type: 'button',
+    role: 'tab',
+    'aria-selected': String(state.page === 'guide'),
+    title: 'How to do anything here — search it in your own words',
+    'data-field': 'page:guide',
+    on: { click: () => showGuide() },
+  }, [
+    el('span', { class: 'stepper__label tab-label--long', text: 'How to use' }),
+    el('span', { class: 'stepper__label tab-label--short', text: 'Guide' }),
   ]));
 }
 
