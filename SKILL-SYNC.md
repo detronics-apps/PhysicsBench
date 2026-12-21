@@ -11,7 +11,7 @@ than a recipient of them.
 
 ## Adopted
 
-- **r16** · Interactive: the view is operable by sight — 2026-12-21 *(v1.21.0–1.22.0; built here)*
+- **r16** · Interactive: the view is operable by sight — 2026-12-21 *(v1.21.0–1.24.0; built here)*
 - **r12** · security baseline — 2026-12-21 *(v1.23.0: content security policy, `el()` refuses markup
   and `javascript:` links and adds `rel` to new tabs, `icon()`, `tests/security.test.js` 6 of 6,
   `SECURITY.md`, the test workflow, a reporting line in the Imprint. `migrate()` already rebuilt

@@ -595,8 +595,17 @@ export const categories = () => [...new Set(HOWTOS.map((h) => h.category))];
  */
 export const WHATS_NEW = {
   title: "What's new",
-  version: '1.23.0',
+  version: '1.24.0',
   body: [
+    ['Select and move walls and cannons',
+      'Tap a wall or a cannon and it lights up, with the same move handle as an object: drag '
+      + 'the arrows to move it anywhere. The red bin at the top removes it.'],
+    ['One cannon at a time',
+      'A selected cannon opens only its own settings \u2014 a name, muzzle speed, angle and how '
+      + 'often it fires. Name it, and the name is what its panel and the list call it.'],
+    ['Walls you can bend back',
+      'The curve slider now glides, settles on straight near the middle, and has a Straight '
+      + 'button. Every wall, cannon and object in a list has its own bin.'],
     ['Locked down',
       'The page now carries a content security policy: it can load and run only its own files, '
       + 'so nothing from anywhere else can be slipped into it. Share links and saved projects '

@@ -126,6 +126,7 @@ export function renderScene(world, {
   pressed = false,
   viewHeight = null,
   pull = null,
+  picked = null,
 } = {}) {
   /*
    * Set first, before any drawing or framing, because everything below reads
@@ -187,9 +188,13 @@ export function renderScene(world, {
     if (marks) root.appendChild(marks);
   }
   if (pull) root.appendChild(drawPull(cam, pull));
-  if (world.walls?.length) root.appendChild(drawWalls(cam, world.walls));
+  if (world.walls?.length) {
+    root.appendChild(drawWalls(cam, world.walls, picked?.kind === 'wall' ? picked.index : -1));
+  }
   if (drawing) root.appendChild(drawPending(cam, drawing));
-  if (world.cannons?.length) root.appendChild(drawCannons(cam, world.cannons));
+  if (world.cannons?.length) {
+    root.appendChild(drawCannons(cam, world.cannons, picked?.kind === 'cannon' ? picked.index : -1));
+  }
 
   // Trails go under the bodies, so an object is never hidden by its own path.
   if (view.showTrail !== false) {
@@ -676,19 +681,32 @@ function drawGround(cam, ground) {
  * other, and a learner watching it happen should be able to see where the end
  * was.
  */
-function drawWalls(cam, walls) {
+function drawWalls(cam, walls, picked = -1) {
   const group = svg('g', { class: 'scene__walls' });
-  for (const w of walls) {
+  walls.forEach((w, i) => {
     const a = toScreen(cam, { x: w.x1, y: w.y1 });
     const b = toScreen(cam, { x: w.x2, y: w.y2 });
-    if (![a.x, a.y, b.x, b.y].every(Number.isFinite)) continue;
+    if (![a.x, a.y, b.x, b.y].every(Number.isFinite)) return;
+    /*
+     * Selected: the same stroke again underneath, wide and in the accent colour,
+     * so the wall itself is unchanged and simply sits in a glow. Anything that
+     * can be selected has to look selected, or the next tap is a guess.
+     */
+    if (i === picked) {
+      const halo = wallStroke(cam, w, a, b);
+      halo.setAttribute('stroke', 'var(--accent-strong)');
+      halo.setAttribute('stroke-width', '12');
+      halo.setAttribute('stroke-opacity', '0.35');
+      halo.setAttribute('class', 'scene__picked');
+      group.appendChild(halo);
+    }
     group.appendChild(wallStroke(cam, w, a, b));
     for (const end of [a, b]) {
       group.appendChild(svg('circle', {
         cx: r(end.x), cy: r(end.y), r: 3.2, fill: 'var(--wall)', 'fill-opacity': 0.9,
       }));
     }
-  }
+  });
   return group;
 }
 
@@ -788,11 +806,19 @@ function drawPending(cam, drawing) {
  * nothing, and scaling it with the scene would make it either invisible or the
  * biggest thing on the bench.
  */
-function drawCannons(cam, cannons) {
+function drawCannons(cam, cannons, picked = -1) {
   const group = svg('g', { class: 'scene__cannons' });
-  for (const c of cannons) {
+  cannons.forEach((c, i) => {
     const at = toScreen(cam, { x: c.x, y: c.y });
-    if (!Number.isFinite(at.x) || !Number.isFinite(at.y)) continue;
+    if (!Number.isFinite(at.x) || !Number.isFinite(at.y)) return;
+    // Selected: a ring in the accent colour, wide enough to read at a glance.
+    if (i === picked) {
+      group.appendChild(svg('circle', {
+        cx: r(at.x), cy: r(at.y), r: 22, class: 'scene__picked',
+        fill: 'var(--accent-strong)', 'fill-opacity': 0.12,
+        stroke: 'var(--accent-strong)', 'stroke-width': 3,
+      }));
+    }
     // World y is up, screen y is down: the flip, applied once, here.
     const rad = (-c.angleDeg * Math.PI) / 180;
     const dx = Math.cos(rad);
@@ -809,7 +835,7 @@ function drawCannons(cam, cannons) {
       d: arrowHead(at.x + dx * 30, at.y + dy * 30, dx, dy, 7),
       fill: 'var(--cannon)', stroke: 'var(--cannon)', 'stroke-width': 1,
     }));
-  }
+  });
   return group;
 }
 

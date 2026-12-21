@@ -36,7 +36,7 @@ import { describe as describeObject, shapeById } from './shapes.js';
 import { surfaceGravity, worldById } from './gravitation.js';
 import { fluidById } from './drag.js';
 import { fmtFixed, fmtLength } from './format.js';
-import { boxWalls, MAX_WALLS } from './segments.js';
+import { boxWalls, MAX_WALLS, wall as makeWall, isRealWall } from './segments.js';
 import { EXAMPLES, exampleState } from './examples.js';
 import { galleryPage } from './ui/gallery.js';
 import {
@@ -74,10 +74,11 @@ import {
 import { disclosurePanel } from './ui/explain.js';
 import { vectorPicker, suggestionFor } from './ui/vectors.js';
 import * as bench from './ui/bench.js';
+import { cannonName } from './ui/bench.js';
 
 /** Bumped on every release. Read it before debugging anything: a stale cache
  *  serving yesterday's build has cost more time here than any actual bug. */
-export const APP_VERSION = '1.23.0';
+export const APP_VERSION = '1.24.0';
 
 const dom = {};
 let sim = { scenario: null, world: null, recorder: createRecorder(), key: '' };
@@ -116,6 +117,14 @@ const input = {
   touches: new Map(),
   // When the last tap landed, for spotting a double one.
   lastTap: 0,
+  /*
+   * A wall or a cannon the reader has selected on the drawing, as
+   * `{ kind, index }` — or null. Bodies are selected through `state.selectedId`
+   * as they always were; these are not bodies, have no readouts and nothing to
+   * record, so they are held here with the rest of the live input and never
+   * saved.
+   */
+  picked: null,
 };
 
 /* ---------------------------------------------------------------- theme -- */
@@ -1533,6 +1542,12 @@ export function render({ controls = true } = {}) {
    * the bench to be fitted again.
    */
   if (interactive() && state.view.camera.mode === 'auto') takeManualView(state);
+  // A selection that points past the end of its list — cleared by a step that
+  // has no walls, a loaded example, Clear all — is no selection.
+  if (input.picked) {
+    const list = input.picked.kind === 'wall' ? state.bench.walls : state.bench.cannons;
+    if (!list?.[input.picked.index] || !sim.scenario?.features?.has('obstacles')) input.picked = null;
+  }
 
   const ctx = context();
   const stage = stageById(state.stage);
@@ -1665,7 +1680,7 @@ export function render({ controls = true } = {}) {
      * contents and nothing else, so a remembered "folded" would leave it
      * empty.
      */
-    state.ui.sections[`${state.stage}:${open.focus}`] = true;
+    if (open.focus) state.ui.sections[`${state.stage}:${open.focus}`] = true;
   }
 
   /*
@@ -1708,16 +1723,22 @@ export function render({ controls = true } = {}) {
        * Only an added object can be deleted. The main one is what every step is
        * about, and the second mass at step two is the step.
        */
-      canDelete: !!state.selectedId && (state.bench.objects || []).some((o) => o.id === state.selectedId),
+      canDelete: !!input.picked
+        || (!!state.selectedId && (state.bench.objects || []).some((o) => o.id === state.selectedId)),
       deleteName: (() => {
+        if (input.picked) return `${input.picked.kind} ${input.picked.index + 1}`;
         const n = (state.bench.objects || []).findIndex((o) => o.id === state.selectedId);
         return n >= 0 ? `object ${n + 2}` : null;
       })(),
       deleteSelected: () => {
+        const pick = input.picked;
         const id = state.selectedId;
         setSheet(null);
-        ctx.removeObject(id);
+        input.picked = null;
         state.selectedId = null;
+        if (pick?.kind === 'wall') ctx.removeWall(pick.index);
+        else if (pick?.kind === 'cannon') ctx.removeCannon(pick.index);
+        else ctx.removeObject(id);
         render();
       },
       fitView,
@@ -1946,12 +1967,13 @@ function targetScene() {
  * however big the stage is, so one scale factor converts the whole thing.
  */
 function selectionPoint() {
-  if (!interactive() || !state.selectedId || !(stageShape.w > 0)) return null;
+  if (!interactive() || !(stageShape.w > 0)) return null;
   const world = shownWorld();
-  const body = world.bodies.find((b) => b.id === state.selectedId);
-  if (!body) return null;
+  const point = pickedPoint(world)
+    ?? (state.selectedId ? world.bodies.find((b) => b.id === state.selectedId)?.pos : null);
+  if (!point) return null;
   const cam = sceneCamera(world, 'main', state.view);
-  const at = toScreen(cam, body.pos);
+  const at = toScreen(cam, point);
   const k = stageShape.w / VIEW_W;
   return { x: stageShape.offX + at.x * k, y: stageShape.offY + at.y * k };
 }
@@ -2032,12 +2054,31 @@ function resolveTap(hit) {
      * dismiss is the one gesture everybody already knows, and a background
      * that opened a panel instead would take it away.
      */
-    if (state.selectedId || sheetOpen()) {
+    if (state.selectedId || sheetOpen() || input.picked) {
       state.selectedId = null;
+      input.picked = null;
       setSheet(null);
       render();
       return;
     }
+  }
+
+  /*
+   * Walls and cannons are selected, like bodies, rather than opening a panel
+   * on the first tap: there is more than one thing to do with them now — move
+   * one, change it, take it away — and every one of those starts from knowing
+   * which is meant. Tapping the selected one again opens its list.
+   */
+  if (hit.kind === 'wall' || hit.kind === 'cannon') {
+    const index = hit.kind === 'wall'
+      ? Number(hit.id)
+      : (state.bench.cannons || []).findIndex((c) => c.id === hit.id);
+    const again = input.picked?.kind === hit.kind && input.picked.index === index;
+    state.selectedId = null;
+    input.picked = index >= 0 ? { kind: hit.kind, index } : null;
+    setSheet(again && !sheetOpen() ? pickedSheet() : null);
+    render();
+    return;
   }
 
   /*
@@ -2046,6 +2087,7 @@ function resolveTap(hit) {
    * buttons and open their panel on the first tap. A body gets the buttons
    * because there is more than one thing to do with it.
    */
+  input.picked = null;
   if (hit.kind !== 'body') {
     state.selectedId = null;
     setSheet({ ...hit, focus: sectionsFor(hit)[0] });
@@ -2096,8 +2138,10 @@ function sheetTitle(target) {
   }
   if (target.kind === 'wall') return `Wall ${Number(target.id) + 1}`;
   if (target.kind === 'cannon') {
-    const n = (state.bench.cannons || []).findIndex((c) => c.id === target.id);
-    return n >= 0 ? `Cannon ${n + 1}` : 'Cannon';
+    const n = Number.isInteger(target.index)
+      ? target.index
+      : (state.bench.cannons || []).findIndex((c) => c.id === target.id);
+    return n >= 0 ? cannonName(state.bench.cannons[n], n) : 'Cannon';
   }
   if (target.kind === 'sky') return fluidById(state.bench.fluidId)?.label || 'The air';
   /*
@@ -2304,6 +2348,7 @@ function openPanelSheet(kind) {
  * where the body now is.
  */
 function grabMove(event) {
+  if (input.picked) { grabMovePicked(event); return; }
   const body = shownWorld().bodies.find((b) => b.id === state.selectedId);
   const at = pointerToWorld(event);
   if (!body || !at) return;
@@ -2481,8 +2526,117 @@ function endGesture(event) {
   return true;
 }
 
+/**
+ * The panel a selected wall or cannon opens. A wall opens the list, because
+ * the curve of each is set there side by side; a cannon opens only itself.
+ */
+function pickedSheet() {
+  const p = input.picked;
+  if (!p) return null;
+  return p.kind === 'wall' ? { kind: 'walls' } : { kind: 'cannon', index: p.index };
+}
+
+/**
+ * Keep the selection pointing at the same thing when one is removed.
+ *
+ * A wall or cannon is selected by its place in the list, and removing an
+ * earlier one moves everything after it up by one. Left alone, the selection
+ * then pointed at the next wall along — or past the end of the list, where the
+ * red delete stayed on screen for a wall that no longer existed.
+ */
+function shiftPicked(kind, removed) {
+  const p = input.picked;
+  if (!p || p.kind !== kind) return;
+  if (p.index === removed) input.picked = null;
+  else if (p.index > removed) input.picked = { kind, index: p.index - 1 };
+}
+
+/** Where a selected wall or cannon is, in metres, or null. */
+function pickedPoint(world = shownWorld()) {
+  const p = input.picked;
+  if (!p) return null;
+  if (p.kind === 'wall') {
+    const w = world.walls?.[p.index];
+    return w ? { x: (w.x1 + w.x2) / 2, y: (w.y1 + w.y2) / 2 } : null;
+  }
+  const c = world.cannons?.[p.index];
+  return c ? { x: c.x, y: c.y } : null;
+}
+
+/**
+ * Drag a selected wall or cannon by its handle.
+ *
+ * Measured from where the handle was grabbed, so nothing jumps to the finger.
+ * While the finger moves the running world is re-made with the moved thing —
+ * a wall through the same constructor the bench uses, so its length, angle and
+ * curve stay whole rather than being nudged one coordinate at a time — and the
+ * bench is written once, on release.
+ */
+function grabMovePicked(event) {
+  const from = pointerToWorld(event);
+  const pick = input.picked;
+  if (!from || !pick) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const node = event.currentTarget;
+  node.setPointerCapture?.(event.pointerId);
+  node.classList.add('is-held');
+
+  const round = (v) => Math.round(v * 1000) / 1000;
+  const source = pick.kind === 'wall' ? state.bench.walls[pick.index] : state.bench.cannons[pick.index];
+  if (!source) return;
+  const moved = (now) => {
+    const dx = now.x - from.x;
+    const dy = now.y - from.y;
+    return pick.kind === 'wall'
+      ? { ...source, x1: round(source.x1 + dx), y1: round(source.y1 + dy), x2: round(source.x2 + dx), y2: round(source.y2 + dy) }
+      : { ...source, x: round(source.x + dx), y: round(source.y + dy) };
+  };
+
+  const move = (e) => {
+    const now = pointerToWorld(e);
+    if (!now) return;
+    const next = moved(now);
+    if (pick.kind === 'wall') {
+      const list = state.bench.walls.map((w, i) => (i === pick.index ? next : w));
+      sim.world = { ...sim.world, walls: list.filter(isRealWall).slice(0, MAX_WALLS).map(makeWall) };
+    } else {
+      sim.world = {
+        ...sim.world,
+        cannons: sim.world.cannons.map((c, i) => (i === pick.index ? { ...c, x: next.x, y: next.y } : c)),
+      };
+    }
+    paint(true);
+  };
+  const up = (e) => {
+    node.classList.remove('is-held');
+    node.removeEventListener('pointermove', move);
+    node.removeEventListener('pointerup', up);
+    node.removeEventListener('pointercancel', up);
+    const now = pointerToWorld(e);
+    if (!now) { render(); return; }
+    const next = moved(now);
+    update((draft) => {
+      if (pick.kind === 'wall') {
+        draft.bench.walls = draft.bench.walls.map((w, i) => (i === pick.index ? next : w));
+      } else {
+        draft.bench.cannons = draft.bench.cannons.map((c, i) => (i === pick.index ? next : c));
+      }
+    });
+  };
+  node.addEventListener('pointermove', move);
+  node.addEventListener('pointerup', up);
+  node.addEventListener('pointercancel', up);
+}
+
 /** Open one of the selected thing's panels. */
 function openSheetAt(sectionId) {
+  // A selected wall or cannon has one panel: the list it belongs to.
+  if (input.picked) {
+    setSheet(pickedSheet());
+    render();
+    return;
+  }
   if (!state.selectedId) return;
   setSheet({ kind: 'body', id: state.selectedId, focus: sectionId });
   render();
@@ -2591,6 +2745,7 @@ function paint(force = false) {
     // always been. Interactive hands it the stage's own shape so the drawing
     // fills the screen instead of letterboxing inside it.
     viewHeight: stageCanvasHeight(),
+    picked: input.picked,
     pull: pullPreview(),
     selectedId: state.selectedId,
     vectors: state.vectors,
@@ -2787,6 +2942,9 @@ function context() {
     // The arrow picker, so a sheet can hold the one the page layout shows
     // above the drawing. Built by the same function either way.
     arrowPicker,
+    wallSel: input.picked?.kind === 'wall' ? input.picked.index : null,
+    cannonSel: input.picked?.kind === 'cannon' ? input.picked.index : null,
+    selectWall: (i) => { state.selectedId = null; input.picked = { kind: 'wall', index: i }; render(); },
     space: !!sim.scenario?.space,
     pointer: input.pointer,
     keys: input.keys,
@@ -2935,10 +3093,16 @@ function context() {
     fitAll: () => update((draft) => { draft.view.camera.mode = 'auto'; }, { sim: 'none' }),
     setGrid: (value) => update((draft) => { draft.view.grid = value; }, { sim: 'none' }),
     setPrint: (part, on) => update((draft) => { draft.view.print[part] = on; }, { sim: 'none' }),
-    removeWall: (index) => update((draft) => {
-      draft.bench.walls = draft.bench.walls.filter((_, i) => i !== index);
-    }),
-    clearWalls: () => update((draft) => { draft.bench.walls = []; }),
+    removeWall: (index) => {
+      shiftPicked('wall', index);
+      update((draft) => {
+        draft.bench.walls = draft.bench.walls.filter((_, i) => i !== index);
+      });
+    },
+    clearWalls: () => {
+      if (input.picked?.kind === 'wall') input.picked = null;
+      update((draft) => { draft.bench.walls = []; });
+    },
     setWall: (index, patch) => update((draft) => {
       draft.bench.walls = draft.bench.walls.map((w, i) => (i === index ? { ...w, ...patch } : w));
     }),
@@ -2965,6 +3129,7 @@ function context() {
       }];
     }),
     removeCannon: (index) => update((draft) => {
+      shiftPicked('cannon', index);
       draft.bench.cannons = draft.bench.cannons
         .filter((_, i) => i !== index)
         .map((c, i) => ({ ...c, id: `cannon${i + 1}` }));

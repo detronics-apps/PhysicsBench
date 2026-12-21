@@ -717,6 +717,12 @@ function cannonsFrom(incoming) {
       muK: Math.min(clamp(c.muK, 0, 5, 1.5), clamp(c.muS, 0, 5, 2)),
       rolling: clamp(c.rolling, 0, 2, 0.25),
       everySeconds: clamp(c.everySeconds, 0, 60, 1),
+      /*
+       * A name the reader gave it, shown in its panel and in the list. Text
+       * that comes back from a link or a file is only ever written as text, so
+       * the length is the only thing to limit; empty means "Cannon 2".
+       */
+      ...(typeof c.name === 'string' && c.name.trim() ? { name: c.name.trim().slice(0, 40) } : {}),
     }));
 }
 

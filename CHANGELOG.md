@@ -1,5 +1,46 @@
 # Changelog
 
+## 1.24.0
+
+Walls and cannons work like everything else on the bench.
+
+### Select them, see them selected, move them
+
+A wall or a cannon now selects on a tap, exactly as an object does: it lights up — a glow under the
+wall, a ring round the cannon — and raises the same buttons beside it: Properties, and the four-way
+move handle. Drag the handle and it moves, the wall as one piece with its length and curve intact.
+The red bin at the top centre takes the selected one away. Anything that can be selected now shows
+that it is, which is what makes the next tap something other than a guess.
+
+### One cannon at a time, with a name
+
+A selected cannon opens only its own panel — a name, muzzle speed, angle, how often it fires — not
+a panel of every cannon's every slider. Its position is the handle's job, so the position sliders
+are not in it; what the shot is made of is folded below, from Advanced up. Name a cannon and the
+name heads its panel and its row.
+
+### Walls you can bend back to straight
+
+The curve slider wrote to the bench on every pixel, which rebuilt the slider while it was being
+dragged — so it stuck and jumped, and exactly straight was a matter of luck. It now shows the curve
+as it moves and commits on release, settles on straight within a few percent of the middle, and a
+Straight button does it in one press.
+
+### A bin per item, and room around the buttons
+
+Every wall, cannon and object in a list has its own bin, so taking one away no longer means Clear
+all or a button labelled Remove. The list starts clear of the buttons above it, where Clear used to
+sit against the first wall.
+
+Removing an earlier item keeps the selection on the same one, rather than moving it to the next
+along or leaving a delete button for something already gone.
+
+### And a trap now guarded
+
+Moving a block of code into its own function produced `return` followed by a comment running over
+a line break — which JavaScript reads as `return;`, so the cannon's advanced panel would have
+silently disappeared from the sidebar. A test now scans the code for the pattern.
+
 ## 1.23.0
 
 The security baseline from the skill (r12), applied.

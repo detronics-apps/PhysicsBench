@@ -2268,3 +2268,53 @@ html[data-layout='interactive'][data-page='bench'] .toast,
 html[data-layout='interactive'][data-page='bench'] .unlock {
   bottom: calc(var(--chrome-bottom, 56px) + var(--space-3));
 }
+
+/* ======================================================================== *
+ * Walls and cannons as lists you can work in.
+ * ======================================================================== */
+
+/* The list starts clear of the buttons above it: "Clear all" sat against the
+   first wall, which read as belonging to it. */
+.wall-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.wall-row {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+/* The one selected on the drawing, so the list and the picture agree. */
+.wall-row.is-selected, .object-edit.is-selected {
+  border-color: var(--accent-strong);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.wall-row__head { display: flex; align-items: center; gap: var(--space-2); }
+.wall-row__name { flex: 1 1 auto; min-width: 0; text-align: left; font-size: 12px; font-weight: 600; }
+.wall-row__curveline {
+  display: flex; align-items: center; gap: var(--space-2);
+  margin-top: var(--space-1);
+  font-size: 12px; color: var(--text-dim);
+}
+.wall-row__label { flex: 0 0 auto; }
+.wall-row__curve { flex: 1 1 auto; min-width: 80px; accent-color: var(--wall); }
+.wall-row__value { flex: 0 0 auto; min-width: 7.5em; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* A bin is a square icon button, never a word, so the same mark means the same
+   thing in every list. */
+.wall-row__delete, .object-row .btn--icon {
+  flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; padding: 0;
+  color: var(--danger);
+}
+@media (pointer: coarse) {
+  .wall-row__delete, .object-row .btn--icon { width: 44px; height: 44px; }
+}
+
+/* The cannons' buttons sit clear of the first cannon too. */
+.object-edit + .object-edit { margin-top: var(--space-3); }

@@ -1069,7 +1069,9 @@ test('delete is top centre, red, and only for an object that was added', () => {
   assert.match(ui, /actions\.canDelete \? el\('div', \{ class: 'stage-ui__cluster stage-ui__cluster--tc' \}/);
   assert.match(ui, /corner__btn--danger/);
   const main = read('../js/main.js');
-  assert.match(main, /canDelete: !!state\.selectedId && \(state\.bench\.objects \|\| \[\]\)\.some/,
+  // An added object, or a selected wall or cannon - never the main object,
+  // which is not in the list of added ones.
+  assert.match(main, /canDelete: !!input\.picked\s*\n\s*\|\| \(!!state\.selectedId && \(state\.bench\.objects \|\| \[\]\)\.some/,
     'the main object is never offered');
 });
 
@@ -1084,4 +1086,66 @@ test('the sheet and the popups stand clear of the timeline', () => {
   assert.match(css, /\.toast,\s*\nhtml\[data-layout='interactive'\]\[data-page='bench'\] \.unlock \{\s*\n\s*bottom: calc\(var\(--chrome-bottom/);
   const main = read('../js/main.js');
   assert.match(main, /setProperty\('--chrome-bottom'/);
+});
+
+// --- walls and cannons ------------------------------------------------------
+
+test('the wall curve slider commits on release, snaps to straight, and has a Straight button', () => {
+  /*
+   * It wrote to the bench on every pixel, which rebuilt the slider while it was
+   * being dragged: it stuck and jumped, and exactly straight was luck.
+   */
+  const bench = read('../js/ui/bench.js');
+  const row = bench.match(/function wallRow\(ctx, w, i\) \{[\s\S]*?\n\}/)[0];
+  const input = row.match(/input: \(event\) => \{[^\n]*\}/)[0];
+  assert.ok(!/setWall/.test(input), 'the input handler writes to the bench again');
+  assert.match(row, /change: \(event\) => \{/);
+  assert.match(row, /Math\.abs\(v\) < span \* 0\.04 \? 0 : v/);
+  assert.match(row, /button\('Straight'/);
+});
+
+test('every list deletes one thing with a bin, never the word Remove', () => {
+  const bench = read('../js/ui/bench.js');
+  assert.ok(!/button\('Remove'/.test(bench), 'a text Remove button is back');
+  for (const field of ['wall:delete:', 'cannon:delete:', 'object:delete:']) {
+    assert.ok(bench.includes(field), `no bin for ${field}`);
+  }
+});
+
+test('a selected cannon opens only itself: a name and three sliders', () => {
+  const bench = read('../js/ui/bench.js');
+  const panel = bench.match(/export function cannonPanel\(ctx, i\) \{[\s\S]*?\n\}/)[0];
+  assert.match(panel, /c:name:/);
+  assert.match(panel, /cannonAim\(ctx, c, i\)/);
+  assert.ok(!/At x|At y/.test(panel), 'position belongs to the handle, not to sliders');
+  const main = read('../js/main.js');
+  assert.match(main, /\{ kind: 'cannon', index: p\.index \}/);
+});
+
+test('anything that can be selected shows it is selected', () => {
+  const scene = read('../js/ui/scene-svg.js');
+  assert.match(scene, /function drawWalls\(cam, walls, picked = -1\)/);
+  assert.match(scene, /function drawCannons\(cam, cannons, picked = -1\)/);
+  assert.ok((scene.match(/class: 'scene__picked'|'class', 'scene__picked'/g) || []).length >= 2);
+});
+
+test('removing a wall or cannon keeps the selection on the same one', () => {
+  const main = read('../js/main.js');
+  const fn = main.match(/function shiftPicked\(kind, removed\) \{[\s\S]*?\n\}/)[0];
+  assert.match(fn, /p\.index === removed\) input\.picked = null/);
+  assert.match(fn, /p\.index > removed\) input\.picked = \{ kind, index: p\.index - 1 \}/);
+});
+
+test('no return is followed by a comment on the next line', () => {
+  /*
+   * `return` then a block comment that runs over a line break is `return;` -
+   * the value on the line after it is never returned. Moving a fold into its
+   * own function wrote exactly that, and the cannon's advanced panel would have
+   * silently vanished from the sidebar.
+   */
+  // `fs` is already imported at the top of this file; an ES module has no require.
+  const files = fs.readdirSync(new URL('../js/', import.meta.url), { recursive: true })
+    .filter((f) => String(f).endsWith('.js'));
+  const hits = files.filter((f) => /\breturn\s*\/\*/.test(fs.readFileSync(new URL(`../js/${String(f).replace(/\\/g, '/')}`, import.meta.url), 'utf8')));
+  assert.deepEqual(hits, []);
 });

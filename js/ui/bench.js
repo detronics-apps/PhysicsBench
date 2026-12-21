@@ -6,7 +6,7 @@
  * under it — and the mass slider is still exactly where it was.
  */
 
-import { el, gearIcon } from './dom.js';
+import { el, gearIcon, icon } from './dom.js';
 import {
   section, subsection, numberField, sliderField, selectField, toggleField, stat, banner, table,
   buttonRow, button, grouped,
@@ -141,6 +141,10 @@ export function sheet(ctx, target) {
    * teaching panels. Both are built by the same functions the page uses.
    */
   if (target?.kind === 'arrows') return [ctx.arrowPicker()].filter(Boolean);
+  // One cannon, the one that was tapped — not the list of every cannon's every slider.
+  if (target?.kind === 'cannon' && Number.isInteger(target.index)) {
+    return f.has('obstacles') ? cannonPanel(ctx, target.index) : [];
+  }
   if (target?.kind === 'explain') return explains(ctx);
 
   /*
@@ -933,7 +937,12 @@ function objectsSection(ctx) {
           text: `${fmtFixed(o.mass, 2)} kg · ${fmtFixed(o.size, 2)} m · ${fmtFixed(described.density, 0)} kg/m³`,
         }),
       ]),
-      button('Remove', () => ctx.removeObject(o.id), { small: true, title: 'Take this object off the bench' }),
+      el('button', {
+        class: 'btn btn--icon', type: 'button',
+        'data-field': `object:delete:${o.id}`,
+        title: 'Take this object off the bench', 'aria-label': `Remove object ${i + 2}`,
+        on: { click: () => ctx.removeObject(o.id) },
+      }, icon(BIN)),
     ]);
   });
 
@@ -1040,6 +1049,78 @@ function collisionSection(ctx) {
  * drawing surface until you turn it off again, so several walls can be drawn
  * without going back to the sidebar between each one.
  */
+/**
+ * One wall: what it is, how much it bows, and a way to be rid of just it.
+ *
+ * The curve slider used to write to the bench on every pixel of movement,
+ * which rebuilt the slider while it was being dragged — the same fault the
+ * sidebar sliders were cured of long ago — so it stuck and jumped, and coming
+ * back to exactly straight was a matter of luck. It now shows the value as it
+ * moves and commits on release; it snaps to straight within a few percent of
+ * the centre; and a Straight button does it in one press.
+ *
+ * Delete is per wall, with a bin, because "Clear all" was the only way to be
+ * rid of one.
+ */
+function wallRow(ctx, w, i) {
+  const span = Math.max(0.2, wallLength(w));
+  const bulge = w.bulge || 0;
+  const snap = (v) => (Math.abs(v) < span * 0.04 ? 0 : v);
+  const fmtBulge = (v) => (v === 0 ? 'straight' : `${fmtFixed(Math.abs(v), 2)} m ${v > 0 ? 'one way' : 'the other'}`);
+  const readout = el('span', { class: 'wall-row__value', text: fmtBulge(bulge) });
+
+  const curve = el('input', {
+    class: 'wall-row__curve',
+    type: 'range',
+    // Bounded by the wall's own span: a bulge of one span is already most of a
+    // circle, and anything past that is a loop with its ends buried.
+    min: -span, max: span, step: span / 100,
+    value: bulge,
+    'aria-label': `Curve of wall ${i + 1}`,
+    title: 'How far the middle bows off straight. Centre is a straight wall.',
+    'data-field': `wall:curve:${i}`,
+    on: {
+      // While dragging, only the words change: nothing is rebuilt under the thumb.
+      input: (event) => { readout.textContent = fmtBulge(snap(Number(event.target.value))); },
+      change: (event) => {
+        const v = snap(Number(event.target.value));
+        event.target.value = v;
+        ctx.setWall(i, { bulge: v });
+      },
+    },
+  });
+
+  return el('div', {
+    class: `wall-row${ctx.wallSel === i ? ' is-selected' : ''}`,
+    'data-wall': String(i),
+  }, [
+    el('div', { class: 'wall-row__head' }, [
+      el('button', {
+        class: 'link-btn wall-row__name', type: 'button',
+        'data-field': `wall:select:${i}`,
+        title: 'Select it on the drawing',
+        on: { click: () => ctx.selectWall?.(i) },
+      }, `Wall ${i + 1} · ${isCurved(w)
+        ? `${fmtFixed(arcLength(w), 2)} m curved`
+        : `${fmtFixed(wallLength(w), 2)} m at ${fmtFixed(wallAngle(w), 0)}°`}`),
+      el('button', {
+        class: 'btn btn--icon wall-row__delete', type: 'button',
+        'data-field': `wall:delete:${i}`,
+        title: `Remove wall ${i + 1}`, 'aria-label': `Remove wall ${i + 1}`,
+        on: { click: () => ctx.removeWall(i) },
+      }, icon(['M4 7h16', 'M9 7V4.5h6V7', 'M6.5 7l1 12.5h9l1-12.5', 'M10 11v5.5', 'M14 11v5.5'])),
+    ]),
+    el('div', { class: 'wall-row__curveline' }, [
+      el('span', { class: 'wall-row__label', text: 'Curve' }),
+      curve,
+      readout,
+      bulge !== 0 ? button('Straight', () => ctx.setWall(i, { bulge: 0 }), {
+        small: true, title: 'Make this wall straight again',
+      }) : null,
+    ].filter(Boolean)),
+  ]);
+}
+
 function wallsSection(ctx) {
   const { params: p, state } = ctx;
   const walls = p.walls || [];
@@ -1061,7 +1142,7 @@ function wallsSection(ctx) {
         on: { click: () => ctx.setTool(state.ui.tool === 'arc' ? 'none' : 'arc') },
       }, state.ui.tool === 'arc' ? 'Drawing — click to stop' : 'Draw an arc'),
       button('Add a box', () => ctx.addBox(), { small: true, title: 'Four walls around what is on the bench' }),
-      walls.length ? button('Clear', () => ctx.clearWalls(), { small: true }) : null,
+      walls.length ? button('Clear all', () => ctx.clearWalls(), { small: true, title: 'Take every wall off the bench' }) : null,
     ].filter(Boolean)),
 
     el('div', {
@@ -1085,33 +1166,7 @@ function wallsSection(ctx) {
      * it spans both signs — dragging through zero flattens the wall and out the
      * other side without ever leaving the control.
      */
-    walls.length ? el('div', { class: 'wall-list' }, walls.map((w, i) => {
-      const span = Math.max(0.2, wallLength(w));
-      return el('span', { class: 'wall-chip' }, [
-        el('span', {
-          text: isCurved(w)
-            ? `${fmtFixed(arcLength(w), 2)} m curved`
-            : `${fmtFixed(wallLength(w), 2)} m at ${fmtFixed(wallAngle(w), 0)}°`,
-        }),
-        el('input', {
-          class: 'wall-chip__curve',
-          type: 'range',
-          // Bounded by the wall's own span: a bulge of one span is already most
-          // of a circle, and anything past that is a loop with its ends buried.
-          min: -span, max: span, step: span / 100,
-          value: w.bulge || 0,
-          'aria-label': `Curve of wall ${i + 1}`,
-          title: 'How far the middle bows off straight. Centre is a straight wall.',
-          'data-field': `wall:curve:${i}`,
-          on: { input: (event) => ctx.setWall(i, { bulge: Number(event.target.value) }) },
-        }),
-        el('button', {
-          class: 'link-btn', type: 'button', title: 'Remove this wall',
-          'data-field': `wall:${i}`,
-          on: { click: () => ctx.removeWall(i) },
-        }, '×'),
-      ]);
-    })) : null,
+    walls.length ? el('div', { class: 'wall-list' }, walls.map((w, i) => wallRow(ctx, w, i))) : null,
   ].filter(Boolean), { key: 'walls' });
 }
 
@@ -1122,23 +1177,49 @@ function wallsSection(ctx) {
  * which is the same lesson as the timed push one step earlier: whatever happens
  * afterwards is gravity, drag and walls, never a memory of having been fired.
  */
-function cannonsSection(ctx) {
-  const { params: p, state } = ctx;
-  const cannons = p.cannons || [];
+/** What a cannon is called: the reader's name for it, or its number. */
+export const cannonName = (c, i) => (c?.name && c.name.trim()) || `Cannon ${i + 1}`;
 
-  const editors = cannons.map((c, i) => el('div', { class: 'object-edit' }, [
-    el('div', { class: 'object-row' }, [
-      el('span', { class: 'object-row__swatch', style: { background: 'var(--cannon)' } }),
-      el('span', { class: 'object-row__name' }, [
-        el('span', { text: `Cannon ${i + 1}` }),
-        el('span', {
-          class: 'object-row__meta',
-          text: `${fmtFixed(c.speed, 1)} m/s at ${fmtFixed(c.angleDeg, 0)}°, `
-            + (c.everySeconds > 0 ? `every ${fmtFixed(c.everySeconds, 2)} s` : 'one shot'),
-        }),
-      ]),
-      button('Remove', () => ctx.removeCannon(i), { small: true }),
+const BIN = ['M4 7h16', 'M9 7V4.5h6V7', 'M6.5 7l1 12.5h9l1-12.5', 'M10 11v5.5', 'M14 11v5.5'];
+
+/**
+ * The three things you aim a cannon with — speed, angle, how often — and a
+ * name, for the one cannon that is selected.
+ *
+ * Interactive opens this rather than the whole list: with three cannons on the
+ * bench, a panel of every cannon's every slider is the sidebar again, and the
+ * reader has already said which cannon they mean by tapping it. Position is not
+ * here because the handle beside the cannon moves it; the projectile itself is
+ * folded away below, and only from Advanced up.
+ */
+export function cannonPanel(ctx, i) {
+  const c = (ctx.params.cannons || [])[i];
+  if (!c) return [];
+  const name = el('input', {
+    class: 'input', type: 'text', maxlength: '40',
+    value: c.name || '', placeholder: `Cannon ${i + 1}`,
+    'data-field': `c:name:${i}`, 'aria-label': 'Name',
+    on: {
+      change: (e) => ctx.setCannon(i, { name: e.target.value.trim().slice(0, 40) }),
+      keydown: (e) => {
+        if (e.key !== 'Enter') return;
+        ctx.setCannon(i, { name: e.target.value.trim().slice(0, 40) });
+        e.target.blur();
+      },
+    },
+  });
+  return [
+    el('label', { class: 'field' }, [
+      el('span', { class: 'field__label', text: 'Name' }),
+      name,
     ]),
+    ...cannonAim(ctx, c, i),
+    ctx.at('advanced') ? cannonShot(ctx, c, i) : null,
+  ].filter(Boolean);
+}
+
+function cannonAim(ctx, c, i) {
+  return [
     sliderField('Muzzle speed', c.speed, (v) => ctx.setCannon(i, { speed: v }), {
       min: 0, max: 60, step: 0.5, key: `c:speed:${i}`, format: (v) => `${fmtFixed(v, 1)} m/s`,
       info: 'An initial velocity, and nothing more. No force acts once the shot '
@@ -1153,17 +1234,21 @@ function cannonsSection(ctx) {
       // is the short version; the section's own hint carries the long one.
       format: (v) => (v > 0 ? `every ${fmtFixed(v, 2)} s` : 'one shot'),
     }),
-    /*
-     * Everything about the projectile itself, folded away.
-     *
-     * The split is between aiming a cannon and loading it. Where it stands,
-     * which way it points, how fast and how often it fires are what a reader
-     * reaches for again and again; what the shot is made of and how it behaves
-     * once it lands are set once and then left. Seven controls of the second
-     * kind in the middle of the panel pushed the position sliders below the
-     * fold, which is the wrong way round.
-     */
-    subsection('Advanced — projectile properties', [
+  ];
+}
+
+function cannonShot(ctx, c, i) {
+  /*
+   * Everything about the projectile itself, folded away.
+   *
+   * The split is between aiming a cannon and loading it. Where it stands,
+   * which way it points, how fast and how often it fires are what a reader
+   * reaches for again and again; what the shot is made of and how it behaves
+   * once it lands are set once and then left. Seven controls of the second
+   * kind in the middle of the panel pushed the position sliders below the
+   * fold, which is the wrong way round.
+   */
+  return subsection('Advanced — projectile properties', [
       numberField('Shot mass', c.mass, (v) => ctx.setCannon(i, { mass: v }), {
         unit: 'kg', min: 0.001, max: 1000, step: 0.1, key: `c:mass:${i}`,
       }),
@@ -1201,7 +1286,37 @@ function cannonsSection(ctx) {
         hint: 'Set this to zero and a round shot rolls until something stops it. '
           + 'The grip sliders act on shots that slide: a cube, a plate, a car.',
       }),
-    ], { key: `c:advanced:${i}` }),
+    ], { key: `c:advanced:${i}` });
+}
+
+function cannonsSection(ctx) {
+  const { params: p, state } = ctx;
+  const cannons = p.cannons || [];
+
+  const editors = cannons.map((c, i) => el('div', {
+    class: `object-edit${ctx.cannonSel === i ? ' is-selected' : ''}`,
+  }, [
+    el('div', { class: 'object-row' }, [
+      el('span', { class: 'object-row__swatch', style: { background: 'var(--cannon)' } }),
+      el('span', { class: 'object-row__name' }, [
+        el('span', { text: cannonName(c, i) }),
+        el('span', {
+          class: 'object-row__meta',
+          text: `${fmtFixed(c.speed, 1)} m/s at ${fmtFixed(c.angleDeg, 0)}°, `
+            + (c.everySeconds > 0 ? `every ${fmtFixed(c.everySeconds, 2)} s` : 'one shot'),
+        }),
+      ]),
+      // A bin, not the word "Remove" — the same mark as everywhere else that
+      // takes one thing off the bench.
+      el('button', {
+        class: 'btn btn--icon', type: 'button',
+        'data-field': `cannon:delete:${i}`,
+        title: `Remove ${cannonName(c, i)}`, 'aria-label': `Remove ${cannonName(c, i)}`,
+        on: { click: () => ctx.removeCannon(i) },
+      }, icon(BIN)),
+    ]),
+    ...cannonAim(ctx, c, i),
+    cannonShot(ctx, c, i),
 
     el('div', { class: 'grid-2' }, [
       sliderField('At x', c.x, (v) => ctx.setCannon(i, { x: v }), {
