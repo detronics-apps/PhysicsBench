@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- What this page may load and run. GitHub Pages cannot send headers, so the policy is a meta tag,
+     and it comes before every stylesheet and script it governs. Styles keep 'unsafe-inline' because
+     the drawing sets style attributes; scripts do not, and there are no inline scripts. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Detronics PhysicsBench</title>
 <meta name="description" content="An interactive physics laboratory: change a variable, watch what happens, measure it, then see the equation that describes it. Runs entirely in your browser - nothing is uploaded.">
 <meta name="color-scheme" content="light dark">

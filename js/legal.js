@@ -78,5 +78,10 @@ export const IMPRINT = {
     ['Getting rid of it',
       'Clearing this site’s data in your browser removes everything the app has kept. '
       + 'There is nowhere else to ask, because there is nowhere else it went.'],
+    ['Reporting a security problem',
+      'Please report it privately rather than in public: use “Report a vulnerability” on the '
+      + 'PhysicsBench repository on GitHub (detronics-apps/PhysicsBench, Security tab), or the '
+      + 'contact on detronics.co.za. The page also carries a content security policy, so it '
+      + 'cannot load or run anything from anywhere else even if a bug tried to.'],
   ],
 };

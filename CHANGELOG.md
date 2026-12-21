@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.23.0
+
+The security baseline from the skill (r12), applied.
+
+### A content security policy
+
+`index.html` now declares what the page may load and run: its own files, and nothing from anywhere
+else — no inline scripts, no frames, no plugins, no form posts. GitHub Pages cannot send headers, so
+it is a meta tag, placed before every stylesheet and script it governs. Styles keep `'unsafe-inline'`
+because the drawing sets style attributes; scripts do not.
+
+Checked by opening everything with the policy in force: all six steps run, an example loaded, every
+page, both kinds of share (a link opened, a project saved), all four exports — SVG, PNG, CSV and
+print — the four footer panels, and Interactive with its panel and view buttons. No violations.
+
+### No markup from strings
+
+`el()` had an `html` attribute that turned any string into live markup. Nothing in the app used it,
+which is exactly when to take it away: it now throws. `el()` also drops a `javascript:` or
+`vbscript:` address from a link, so a link built from data can never run code, and adds
+`rel="noopener noreferrer"` to anything that opens a new tab. A hostile project file — markup in the
+mass, a script tag for a shape, a `javascript:` address for a material — loads as a default sphere
+of rubber.
+
+### Reporting, publishing, withdrawing
+
+`SECURITY.md` says how to report a problem privately, how changes are published and how to take a
+bad version down. The tests now run on GitHub on every push, and the skill's
+`tests/security.test.js` runs with the rest — six checks, all passing. Imprint & privacy has a line
+on reporting.
+
 ## 1.22.0
 
 ### "Moving at" means now

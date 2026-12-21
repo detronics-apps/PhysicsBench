@@ -1,6 +1,6 @@
 # PhysicsBench: skill sync
 
-Skill revision: r11
+Skill revision: r16
 
 Which revision of the `detronics-app` skill this app is in step with. To bring it up to date later:
 read this number, take every entry above it in the skill's `CHANGELOG.md`, run each entry's Detect
@@ -12,6 +12,11 @@ than a recipient of them.
 ## Adopted
 
 - **r16** · Interactive: the view is operable by sight — 2026-12-21 *(v1.21.0–1.22.0; built here)*
+- **r12** · security baseline — 2026-12-21 *(v1.23.0: content security policy, `el()` refuses markup
+  and `javascript:` links and adds `rel` to new tabs, `icon()`, `tests/security.test.js` 6 of 6,
+  `SECURITY.md`, the test workflow, a reporting line in the Imprint. `migrate()` already rebuilt
+  everything read back from the defaults. Not applicable: its own address — this app keeps no
+  personal data, only an experiment's settings)*
 - **r14** · Settings and How to sit together after the rule — 2026-12-15 *(v1.20.1)*
 - **r13** · the key goes under the graph, never on it — 2026-12-21 *(already true: the plot carries
   only axis numbers and axis names in their own bands; the key sits under the graph)*
@@ -31,14 +36,6 @@ than a recipient of them.
 - **r3** · nothing moves under the reader — 2026-09-21
 - **r2** · levels, the accordion, the chrome links, the self-teaching shell — 2026-09-20
 - **r1** · the baseline — from the first commit
-
-## Outstanding
-
-- **r12** · security baseline — *not yet adopted.* Checked 2026-12-21 with the skill's own
-  `security.test.js`: 3 of 6 fail. No Content-Security-Policy in `index.html`; `el()` in
-  `js/ui/dom.js` still has the `html:` attribute that writes `innerHTML`, so markup can be built
-  from strings; and `el()` does not refuse `javascript:` links or add `rel` to new tabs. Also no
-  `SECURITY.md` and no test workflow. This is what holds the revision line at r11.
 
 ## Skipped, and why
 

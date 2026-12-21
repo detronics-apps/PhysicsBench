@@ -595,8 +595,13 @@ export const categories = () => [...new Set(HOWTOS.map((h) => h.category))];
  */
 export const WHATS_NEW = {
   title: "What's new",
-  version: '1.22.0',
+  version: '1.23.0',
   body: [
+    ['Locked down',
+      'The page now carries a content security policy: it can load and run only its own files, '
+      + 'so nothing from anywhere else can be slipped into it. Share links and saved projects '
+      + 'can no longer carry anything that would run as code, and there is a way to report a '
+      + 'security problem privately, in Imprint & privacy.'],
     ['Moving at means now',
       'Setting an object\u2019s position or speed in its panel used to wait for the next reset, '
       + 'so a speed set to zero sat under an object still moving at its old one. It changes '

@@ -29,7 +29,24 @@ function applyAttrs(node, attrs, isSvg = false) {
     if (value === null || value === undefined || value === false) continue;
 
     if (key === 'text') { node.textContent = value; continue; }
-    if (key === 'html') { node.innerHTML = value; continue; }
+    /*
+     * No markup from strings (skill r12, the security baseline).
+     *
+     * An `html` attribute meant any string handed to `el()` became live markup
+     * — and some of those strings come from share links, saved files and typed
+     * text. Nothing in this app used it; it is gone so nothing can start to.
+     * Thrown rather than ignored, so a caller finds out in development.
+     */
+    if (key === 'html') {
+      throw new Error('el(): the html attribute was removed (security baseline) - build elements, or use icon().');
+    }
+    /*
+     * A `javascript:` or `vbscript:` address runs code when it is followed, so
+     * a link built from data must never carry one. Dropped rather than thrown:
+     * bad data must not stop the screen. Control characters and spaces are
+     * ignored inside a scheme by browsers, so they are ignored here too.
+     */
+    if (URL_ATTRS.has(key) && RUNS_CODE.test(String(value).replace(/[\u0000- ]/g, ''))) continue;
     if (key === 'on') {
       for (const [type, fn] of Object.entries(value)) node.addEventListener(type, fn);
       continue;
@@ -45,6 +62,27 @@ function applyAttrs(node, attrs, isSvg = false) {
     if (!isSvg && key === 'value') { node.value = value; continue; }
     node.setAttribute(key, value === true ? '' : value);
   }
+  // A new tab never gets a handle back to this page, and the site it opens is
+  // not told where the click came from.
+  if (attrs.target === '_blank' && !attrs.rel) node.setAttribute('rel', 'noopener noreferrer');
+}
+
+// Attributes a browser follows as an address.
+const URL_ATTRS = new Set(['href', 'src', 'action', 'formaction', 'xlink:href']);
+const RUNS_CODE = /^(?:javascript|vbscript):/i;
+
+/**
+ * A line icon from SVG path data, in the current text colour.
+ *
+ * The way to put a drawing in the page now that markup cannot be passed in as
+ * a string.
+ */
+export function icon(paths, { size = 18, label = '', strokeWidth = 1.8 } = {}) {
+  return svg('svg', {
+    viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor',
+    'stroke-width': strokeWidth, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+    ...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': 'true' }),
+  }, [].concat(paths).map((d) => svg('path', { d })));
 }
 
 export function append(parent, children) {
