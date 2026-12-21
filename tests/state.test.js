@@ -245,3 +245,17 @@ test('a layout chosen on a phone never travels in a link or a file', () => {
   assert.equal(migrate({ ui: { layout: 'kiosk' } }).ui.layout, null);
   assert.equal(migrate({}).ui.layout, null, 'and the default is unchosen');
 });
+
+test('underfoot is solid or water; honey is only ever the fluid above', () => {
+  assert.equal(migrate({ bench: { surfaceFluidId: 'honey' } }).bench.surfaceFluidId, 'solid');
+  assert.equal(migrate({ bench: { surfaceFluidId: 'water' } }).bench.surfaceFluidId, 'water');
+  assert.equal(migrate({ bench: { fluidId: 'honey' } }).bench.fluidId, 'honey');
+});
+
+test('a save from before materials keeps its exact friction, as custom', () => {
+  const old = migrate({ bench: { muS: 0.15, muK: 0.09, walls: [{ x1: 0, y1: 0, x2: 1, y2: 0, mu: 0.9 }] } });
+  assert.equal(old.bench.surfaceMaterial, 'custom');
+  assert.equal(old.bench.muS, 0.15);
+  assert.equal(old.bench.walls[0].material, null, 'an old wall keeps its own μ');
+  assert.equal(migrate({}).bench.surfaceMaterial, 'wood', 'a fresh bench is wood');
+});

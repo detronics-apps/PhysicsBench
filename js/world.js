@@ -20,6 +20,7 @@
  * we know this one is behaving.
  */
 
+import { pairFriction } from './friction.js';
 import { vec, add, sub, scale, dot, len, len2, norm, perp, ZERO } from './vec.js';
 import {
   forcesOn, uniformField, buoyantMass, potentialEnergy, potentialShift, fieldAt,
@@ -132,6 +133,12 @@ export function body(spec = {}) {
     // What it is made of, which is half of how bouncy any impact it takes part
     // in turns out to be.
     materialId: spec.materialId || null,
+    /*
+     * Whether its friction comes from its material paired with whatever it is
+     * touching. True for everything on the bench; false for cannon shots,
+     * which carry their own deliberately strong grip.
+     */
+    frictionByMaterial: !!spec.frictionByMaterial,
     // Whatever the pointer or the keyboard is asking of this body, as a force.
     controlForce: spec.controlForce || ZERO,
     restitution: clamp01(spec.restitution ?? 0.5),
@@ -252,6 +259,9 @@ export function createWorld(spec = {}) {
       slopeDeg: spec.ground?.slopeDeg ?? 0,
       muS: Math.max(0, spec.ground?.muS ?? 0.4),
       muK: Math.max(0, spec.ground?.muK ?? 0.3),
+      // What the floor is made of. With one, μ is looked up for the pair
+      // actually touching; without one, muS/muK above apply to everything.
+      material: spec.ground?.material ?? null,
       // What something that rolls meets instead of μ. A different mechanism,
       // not a smaller version of the same one.
       rolling: Math.max(0, spec.ground?.rolling ?? 0.01),
@@ -390,10 +400,10 @@ export function contactFor(world, b) {
   if (isResting(world.ground, b)) {
     return {
       normal: groundNormal(world.ground),
-      muS: combine(world.ground.muS, b.muS),
-      muK: combine(world.ground.muK, b.muK),
+      ...frictionAgainst(b, world.ground.material, world.ground.muS, world.ground.muK),
       rolling: b.rolls,
-      rollingCoefficient: b.rollingCoefficient ?? world.ground.rolling,
+      rollingCoefficient: b.rollingCoefficient
+        ?? (byMaterial(b, world.ground.material)?.rolling ?? world.ground.rolling),
       surface: 'ground',
     };
   }
@@ -404,8 +414,7 @@ export function contactFor(world, b) {
   if (dot(b.vel, hit.normal) > BOUNCE_THRESHOLD) return null;
   return {
     normal: hit.normal,
-    muS: combine(hit.mu, b.muS),
-    muK: combine(hit.mu * 0.75, b.muK),
+    ...frictionAgainst(b, hit.material, hit.mu, hit.mu * 0.75),
     rolling: b.rolls,
     rollingCoefficient: b.rollingCoefficient ?? world.ground?.rolling ?? 0.01,
     surface: 'wall',
@@ -463,6 +472,21 @@ export function forcesFor(world, b) {
  * and ignoring the other's is not.
  */
 const combine = (a, b) => Math.sqrt(Math.max(0, a) * Math.max(0, b));
+
+/*
+ * Friction belongs to the pair touching. When the body and the surface both
+ * name a material, μ is that pair's; otherwise the old per-side numbers are
+ * combined, which is what the Advanced "custom μ" and cannon shots use.
+ */
+const byMaterial = (b, material) => (b.frictionByMaterial && b.materialId && material
+  ? pairFriction(b.materialId, material)
+  : null);
+function frictionAgainst(b, material, muS, muK) {
+  const pair = byMaterial(b, material);
+  return pair
+    ? { muS: pair.muS, muK: pair.muK }
+    : { muS: combine(muS, b.muS), muK: combine(muK, b.muK) };
+}
 
 /* ------------------------------------------------------------- stepping -- */
 

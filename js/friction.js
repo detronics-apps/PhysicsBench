@@ -272,3 +272,95 @@ export function describeSurface(pair) {
   if (pair.note) parts.push(pair.note);
   return parts.join(' ');
 }
+
+/* ------------------------------------------------------- material pairs -- */
+
+/**
+ * What a surface — the floor, or a wall — can be made of.
+ *
+ * Friction belongs to a pair of materials, never to one: "steel on steel, 0.74"
+ * names both sides of the contact. So the floor picks its own material, every
+ * object already has one, and μ is looked up for the pair that is actually
+ * touching. Two objects on one steel floor, one rubber and one steel, then
+ * slide differently — which is what really happens.
+ *
+ * Liquids are not here. A liquid has no friction coefficient; it slows things
+ * by drag and holds them up by buoyancy. Water underfoot is a separate choice,
+ * and everything else runny is only offered as the fluid around the object.
+ */
+export const SURFACE_MATERIALS = [
+  { id: 'asphalt', label: 'Asphalt' },
+  { id: 'concrete', label: 'Dry concrete' },
+  { id: 'wood', label: 'Wood' },
+  { id: 'steel', label: 'Steel' },
+  { id: 'glass', label: 'Glass' },
+  { id: 'ice', label: 'Ice' },
+];
+export const SURFACE_MATERIAL_IDS = SURFACE_MATERIALS.map((s) => s.id);
+export const surfaceMaterialById = (id) => SURFACE_MATERIALS.find((s) => s.id === id) || null;
+
+// Object materials that rub like one of the surface families.
+const FAMILY = { pine: 'wood', balsa: 'wood' };
+
+/*
+ * Pairs with a published figure, pointing at the named pair above that carries
+ * the number, its spread and its note — so there is one source for each value.
+ * Order does not matter: friction is symmetric in the two materials.
+ */
+const MEASURED = {
+  'rubber|asphalt': 'rubber-asphalt-dry',
+  'rubber|concrete': 'rubber-concrete',
+  'rubber|ice': 'rubber-ice',
+  'wood|wood': 'wood-wood',
+  'steel|steel': 'steel-steel',
+  'steel|ice': 'steel-ice',
+  'aluminium|steel': 'aluminium-steel',
+  'glass|glass': 'glass-glass',
+};
+
+/*
+ * A typical μs and μk for each material, used only for pairs nobody publishes
+ * a figure for — lead on asphalt, polystyrene on ice. There is no physical law
+ * that builds a pair's μ from the two materials separately; the geometric mean
+ * of the two is a convention game engines use, and the app says "estimated"
+ * every time it falls back on it.
+ */
+const TYPICAL = {
+  rubber: [0.9, 0.7], wood: [0.5, 0.3], steel: [0.74, 0.57], aluminium: [0.61, 0.47],
+  glass: [0.9, 0.4], concrete: [0.7, 0.55], asphalt: [0.7, 0.55], ice: [0.1, 0.03],
+  polystyrene: [0.5, 0.4], clay: [0.6, 0.45], lead: [0.9, 0.6], osmium: [0.6, 0.45],
+};
+const TYPICAL_OTHER = [0.5, 0.4];
+const two = (v) => Math.round(v * 100) / 100;
+
+/**
+ * μ for one object material against one surface material.
+ *
+ * @returns {{muS:number, muK:number, rolling:number, measured:boolean, pair:object|null}}
+ *   `measured` is false when no published figure exists and the value is an
+ *   estimate; `pair` is the named pair the measured value came from.
+ */
+export function pairFriction(materialId, surfaceId) {
+  const a = FAMILY[materialId] ?? materialId;
+  const b = FAMILY[surfaceId] ?? surfaceId;
+  const pair = surfaceById(MEASURED[`${a}|${b}`] ?? MEASURED[`${b}|${a}`]);
+  if (pair) return { muS: pair.muS, muK: pair.muK, rolling: rollingFor(pair), measured: true, pair };
+  const [sa, ka] = TYPICAL[a] ?? TYPICAL_OTHER;
+  const [sb, kb] = TYPICAL[b] ?? TYPICAL_OTHER;
+  const muS = two(Math.sqrt(sa * sb));
+  return { muS, muK: Math.min(muS, two(Math.sqrt(ka * kb))), rolling: ROLLING_DEFAULT, measured: false, pair: null };
+}
+
+/**
+ * The friction one object meets on the floor, from the bench's settings.
+ *
+ * `surfaceMaterial: 'custom'` is the Advanced override — "what would μ = 1.7
+ * do?" — and then the typed μs and μk apply to everything alike.
+ */
+export function floorFriction(params, materialId) {
+  if (params.surfaceMaterial === 'custom' || !surfaceMaterialById(params.surfaceMaterial)) {
+    const pair = matchSurface(params.muS, params.muK);
+    return { muS: params.muS, muK: params.muK, rolling: rollingFor(pair), measured: !!pair, pair, custom: true };
+  }
+  return { ...pairFriction(materialId, params.surfaceMaterial), custom: false };
+}

@@ -47,6 +47,8 @@ export function wall(spec = {}) {
     // can mix a rubber bumper and a wooden ramp.
     restitution: clamp(spec.restitution ?? 0.3, 0, 1),
     mu: Math.max(0, num(spec.mu, 0.6)),
+    // What it is made of, so μ can be looked up for the pair touching it.
+    material: spec.material ?? null,
   };
 }
 
@@ -232,6 +234,7 @@ export function contact(w, pos, radius, tolerance = 0) {
     along: near.t,
     onEnd: near.t <= 1e-9 || near.t >= 1 - 1e-9,
     mu: w.mu,
+    material: w.material,
     restitution: w.restitution,
   };
 }

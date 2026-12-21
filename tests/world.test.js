@@ -605,3 +605,18 @@ test('a capsule is still exactly a circle when it is as wide as it is tall', () 
   close(findBody(w, 'a').vel.x, -4, 0.2);
   close(findBody(w, 'b').vel.x, 4, 0.2);
 });
+
+test('two objects on one floor grip it by their own materials', async () => {
+  const { createWorld, contactFor } = await import('../js/world.js');
+  const body = (id, materialId, x) => ({
+    id, mass: 1, size: 0.2, shapeId: 'cube', materialId, frictionByMaterial: true, pos: { x, y: 0.1 },
+  });
+  const w = createWorld({ ground: { y: 0, material: 'concrete' }, bodies: [body('a', 'rubber', 0), body('b', 'steel', 1)] });
+  const [rubber, steel] = w.bodies.map((b) => contactFor(w, b));
+  assert.equal(rubber.muS, 1, 'rubber on dry concrete, the measured pair');
+  assert.ok(steel.muS < rubber.muS, 'steel grips the same concrete less');
+
+  // A floor with no material falls back to the numbers it was given.
+  const plain = createWorld({ ground: { y: 0, muS: 0.3, muK: 0.2 }, bodies: [{ ...body('c', 'rubber', 0), muS: 0.3, muK: 0.2 }] });
+  assert.ok(Math.abs(contactFor(plain, plain.bodies[0]).muS - 0.3) < 1e-12);
+});

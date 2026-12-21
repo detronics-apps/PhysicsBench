@@ -6,7 +6,7 @@
  * under it — and the mass slider is still exactly where it was.
  */
 
-import { el, gearIcon, icon } from './dom.js';
+import { el, gearIcon, icon, select } from './dom.js';
 import {
   section, subsection, numberField, sliderField, selectField, toggleField, stat, banner, table,
   buttonRow, button, grouped,
@@ -24,7 +24,8 @@ import { exampleById } from '../examples.js';
 import { sectionsFor } from '../targets.js';
 import { RATE_ERROR, errorAt, secondsFor, duration } from '../recorder.js';
 import {
-  SURFACES, surfaceById, matchSurface, describeSurface, slipAngle, brakingG, rollingFor,
+  matchSurface, slipAngle, brakingG, rollingFor,
+  SURFACE_MATERIALS, surfaceMaterialById, floorFriction,
 } from '../friction.js';
 import { collisionsOn, collisionsForced } from '../stages.js';
 import { buoyantMass } from '../forces.js';
@@ -32,7 +33,7 @@ import {
   SHAPES, MATERIALS, describe as describeObject, sizeFor, dragComparison, floats,
   typicalFor, contactKind, materialById, pairBounce, describeBounce,
 } from '../shapes.js';
-import { MAX_CANNONS, PRINT_PARTS } from '../state.js';
+import { MAX_CANNONS, PRINT_PARTS, UNDERFOOT_LIQUIDS } from '../state.js';
 import { FLUIDS, fluidById, drag as fluidDrag, terminalSpeed, atmosphereAt } from '../drag.js';
 import { WORLDS, describeWorld, surfaceGravity, everydayComparison, massForGravity } from '../gravitation.js';
 import { inspect, totals, findBody, elevation } from '../world.js';
@@ -61,7 +62,7 @@ export function controls(ctx) {
     f.has('applied') ? pushSection(ctx) : null,
     f.has('second-mass') && !f.has('planet') ? otherMassSection(ctx) : null,
     f.has('planet') ? worldSection(ctx) : null,
-    f.has('ground') && !ctx.space ? surfaceSection(ctx) : null,
+    f.has('ground') && !ctx.space ? surfaceSection(ctx, object) : null,
     f.has('fluid') ? fluidSection(ctx, object) : null,
     f.has('objects') ? objectsSection(ctx) : null,
     f.has('obstacles') ? wallsSection(ctx) : null,
@@ -128,8 +129,8 @@ export function sheet(ctx, target) {
      */
     push: () => (f.has('applied') && !extra ? pushSection(ctx) : null),
     world: () => (f.has('planet') ? worldSection(ctx) : null),
-    surface: () => (f.has('ground') && !ctx.space ? surfaceSection(ctx) : null),
-    fluid: () => (f.has('fluid') ? fluidSection(ctx, object, { underfoot: false }) : null),
+    surface: () => (f.has('ground') && !ctx.space ? surfaceSection(ctx, object) : null),
+    fluid: () => (f.has('fluid') ? fluidSection(ctx, object) : null),
     walls: () => (f.has('obstacles') ? wallsSection(ctx) : null),
     cannons: () => (f.has('obstacles') ? cannonsSection(ctx) : null),
     objects: () => (f.has('objects') ? objectsSection(ctx) : null),
@@ -143,14 +144,13 @@ export function sheet(ctx, target) {
   if (target?.kind === 'arrows') return [ctx.arrowPicker()].filter(Boolean);
   /*
    * The surface line and everything below it are one thing: what the object
-   * stands on, or falls into. So the ground's panel carries what the world is
-   * made of as well as the surface's friction and slope.
+   * stands on, or falls into. The surface panel already leads with what the
+   * world is made of, so it is the whole of the ground's panel.
    */
   if (target?.kind === 'ground') {
-    const floor = f.has('ground') && !ctx.space ? surfaceSection(ctx) : null;
-    const underneath = f.has('fluid') && f.has('ground') && !ctx.space ? underfootField(ctx, object) : null;
+    const floor = f.has('ground') && !ctx.space ? surfaceSection(ctx, object) : null;
     const body = floor?.querySelector('.section__body');
-    return [underneath, ...(body ? [...body.childNodes] : [])].filter(Boolean);
+    return body ? [...body.childNodes] : [];
   }
   // One cannon, the one that was tapped — not the list of every cannon's every slider.
   if (target?.kind === 'cannon' && Number.isInteger(target.index)) {
@@ -688,42 +688,30 @@ function worldSection(ctx) {
   ].filter(Boolean), { key: 'world' });
 }
 
-function surfaceSection(ctx) {
+function surfaceSection(ctx, object) {
   const { params: p, set, at } = ctx;
   const f = ctx.features;
   const world = describeWorld({ mass: p.planetMass, radius: p.planetRadius, id: p.planetId });
   const rad = (p.slopeDeg * Math.PI) / 180;
   const weight = p.mass * world.g;
+  const liquidUnder = p.surfaceFluidId && p.surfaceFluidId !== 'solid';
+  const custom = p.surfaceMaterial === 'custom';
+  const showSliders = f.has('friction') && custom && !liquidUnder;
+  // This object's own pair, for the figures below.
+  const own = floorFriction(p, p.materialId);
 
   return section('The surface', [
-    /*
-     * A named pair of surfaces, not just two numbers.
-     *
-     * A slider from 0 to 2 will happily sit at 1.7, and nothing on the bench
-     * said that no ordinary pair of dry solids does that. Picking "steel on
-     * ice" and reading 0.03, then "tyre on dry asphalt" and reading 0.9, is
-     * what puts a range around the number. The sliders stay underneath, because
-     * "what would 1.7 do?" is a fair question — it is just no longer the only
-     * way in.
-     */
-    f.has('friction') ? selectField('What is rubbing on what',
-      [...SURFACES.map((x) => ({ value: x.id, label: `${x.label} — μs ${x.muS}` })),
-        { value: 'custom', label: 'A value of my own' }],
-      matchSurface(p.muS, p.muK)?.id ?? 'custom',
-      (v) => {
-        const pair = surfaceById(v);
-        if (pair) ctx.setMany({ muS: pair.muS, muK: pair.muK });
-      },
-      { key: 'surfacePair', hint: describeSurface(matchSurface(p.muS, p.muK)) }) : null,
-
-    f.has('friction') ? sliderField('Static friction μs', p.muS, (v) => set('muS', v), {
+    underfootField(ctx, object),
+    // Water underfoot has no friction to speak of; it has buoyancy instead.
+    f.has('friction') && !liquidUnder && !custom ? frictionPairs(ctx) : null,
+    showSliders ? sliderField('Static friction μs', p.muS, (v) => set('muS', v), {
       min: 0, max: 2, step: 0.01, key: 'muS',
       format: (v) => fmtFixed(v, 2),
       info: 'The most friction can resist before it lets go, as a multiple of the '
         + 'normal force. It is a ratio of two forces, not a percentage — nothing '
         + 'caps it at 1, and a warm racing slick is about 1.4.',
     }) : null,
-    f.has('friction') ? sliderField('Kinetic friction μk', p.muK, (v) => set('muK', Math.min(v, p.muS)), {
+    showSliders ? sliderField('Kinetic friction μk', p.muK, (v) => set('muK', Math.min(v, p.muS)), {
       min: 0, max: 2, step: 0.01, key: 'muK',
       format: (v) => fmtFixed(v, 2),
       hint: `Cannot exceed μs — that is what the two words mean. The drop from `
@@ -733,11 +721,11 @@ function surfaceSection(ctx) {
       el('dt', { text: 'This object' }),
       el('dd', { text: contactKind(p.shapeId).label }),
       el('dt', { text: 'Slides at' }),
-      el('dd', { text: `${fmtFixed(slipAngle(p.muS), 1)}° of tilt` }),
+      el('dd', { text: `${fmtFixed(slipAngle(own.muS), 1)}° of tilt` }),
       el('dt', { text: 'Could brake at' }),
-      el('dd', { text: `${fmtFixed(brakingG(p.muK), 2)} g` }),
+      el('dd', { text: `${fmtFixed(brakingG(own.muK), 2)} g` }),
       el('dt', { text: 'If it rolls instead' }),
-      el('dd', { text: `C_rr ${rollingFor(matchSurface(p.muS, p.muK))}` }),
+      el('dd', { text: `C_rr ${own.rolling}` }),
     ]) : null,
     f.has('friction') ? el('div', { class: 'field__hint', text: contactKind(p.shapeId).note }) : null,
     f.has('friction') ? el('div', {
@@ -751,38 +739,80 @@ function surfaceSection(ctx) {
 }
 
 /**
- * What the world is made of underfoot — solid ground, or a liquid to fall into.
+ * What the world is made of underfoot: a material to stand on, or water to
+ * fall into.
  *
- * Its own builder because it is reached two ways. The sidebar shows it inside
- * the fluid panel, as it always has. Interactive shows it with the ground,
- * because tapping below the surface line is asking about what is down there,
- * and tapping the air above it should be about the air.
+ * One choice, because it is one question. With friction on the bench the
+ * solid options are materials — asphalt, concrete, wood, steel, glass, ice —
+ * and μ is then looked up for each object's own material against it. From the
+ * fluid step, water is offered too, and the floor goes away. Honey, oil and
+ * the rest are never offered here: they are only ever the fluid around the
+ * object, above the line.
  */
 function underfootField(ctx, object) {
-  const { params: p, set } = ctx;
+  const { params: p, setMany, at } = ctx;
   const f = ctx.features;
-  const surface = p.surfaceFluidId && p.surfaceFluidId !== 'solid' && !ctx.space
-    ? fluidById(p.surfaceFluidId)
-    : null;
-  return !f.has('ground') || ctx.space ? null : selectField('What the world is made of',
-      [{ value: 'solid', label: 'Solid ground' },
-        ...FLUIDS.filter((x) => x.density > 0).map((x) => ({ value: x.id, label: x.label }))],
-      p.surfaceFluidId, (v) => set('surfaceFluidId', v), {
-        key: 'surfaceFluidId',
-        hint: surface
-          ? `Below the line is ${surface.label.toLowerCase()} at ${surface.density} kg/m³, and there `
-            + 'is nothing to stand on. The object falls in and settles where its own density '
-            + `puts it — ${object.density < surface.density
-              ? `at ${fmtFixed(object.density, 0)} kg/m³ it is lighter than that, so it will float, `
-                + `with ${fmtFixed((object.density / surface.density) * 100, 0)}% of it under the surface`
-              : `at ${fmtFixed(object.density, 0)} kg/m³ it is denser than that, so it will sink`}.`
-          : 'Solid ground. Choose a liquid and the floor goes away: the object falls into it '
+  if (!f.has('ground') || ctx.space) return null;
+  const friction = f.has('friction');
+  const liquids = f.has('fluid') ? UNDERFOOT_LIQUIDS.map(fluidById).filter(Boolean) : [];
+  if (!friction && !liquids.length) return null;
+
+  const liquid = p.surfaceFluidId && p.surfaceFluidId !== 'solid' ? fluidById(p.surfaceFluidId) : null;
+  const solid = friction
+    ? SURFACE_MATERIALS.map((m) => ({ value: m.id, label: m.label }))
+    : [{ value: 'solid', label: 'Solid ground' }];
+  const custom = friction && (at('advanced') || p.surfaceMaterial === 'custom')
+    ? [{ value: 'custom', label: 'Custom μ — a value of my own' }]
+    : [];
+  const value = liquid ? liquid.id : (friction ? p.surfaceMaterial : 'solid');
+
+  return selectField('What the world is made of',
+    [...solid, ...custom, ...liquids.map((x) => ({ value: x.id, label: x.label }))],
+    value,
+    (v) => {
+      if (UNDERFOOT_LIQUIDS.includes(v)) setMany({ surfaceFluidId: v });
+      else if (v === 'solid') setMany({ surfaceFluidId: 'solid' });
+      else setMany({ surfaceFluidId: 'solid', surfaceMaterial: v });
+    }, {
+      key: 'surfaceFluidId',
+      hint: liquid
+        ? `Below the line is ${liquid.label.toLowerCase()} at ${liquid.density} kg/m³, and there `
+          + 'is nothing to stand on. The object falls in and settles where its own density '
+          + `puts it — ${object.density < liquid.density
+            ? `at ${fmtFixed(object.density, 0)} kg/m³ it is lighter than that, so it will float, `
+              + `with ${fmtFixed((object.density / liquid.density) * 100, 0)}% of it under the surface`
+            : `at ${fmtFixed(object.density, 0)} kg/m³ it is denser than that, so it will sink`}.`
+        : friction
+          ? 'Friction belongs to the pair of materials touching, so each object grips this '
+            + 'floor according to what it is made of.'
+          : 'Solid ground. Choose water and the floor goes away: the object falls into it '
             + 'rather than onto it, and you can watch buoyancy arrive rather than start out '
             + 'already applied.',
-      });
+    });
 }
 
-function fluidSection(ctx, object, { underfoot = true } = {}) {
+/**
+ * μ for each material on the bench against this floor, one line each.
+ *
+ * A rubber ball and a steel block on one floor grip it differently, and this is
+ * where that is said — with "estimated" wherever nobody publishes a figure.
+ */
+function frictionPairs(ctx) {
+  const p = ctx.params;
+  const ids = [...new Set([p.materialId, ...(p.objects || []).map((o) => o.materialId)].filter(Boolean))];
+  const floor = surfaceMaterialById(p.surfaceMaterial);
+  // Plain sentences, not a figure grid: those wait for Advanced, and this is
+  // the one thing every level needs to see once the floor has a material.
+  return el('div', { class: 'field__hint' }, ids.map((id) => {
+    const mu = floorFriction(p, id);
+    return el('div', {
+      text: `${materialById(id).label} on ${floor.label.toLowerCase()}: μs ${fmtFixed(mu.muS, 2)}, `
+        + `μk ${fmtFixed(mu.muK, 2)}${mu.measured ? '' : ' — estimated, no published figure for this pair'}`,
+    });
+  }));
+}
+
+function fluidSection(ctx, object) {
   const { params: p, set, at } = ctx;
   const f = ctx.features;
   const table = FLUIDS.find((x) => x.id === p.fluidId) || FLUIDS[0];
@@ -846,7 +876,6 @@ function fluidSection(ctx, object, { underfoot = true } = {}) {
      * wherever its density says it should. Nothing is switched on to make that
      * happen - the collider is simply gone, and buoyancy was always there.
      */
-    underfoot ? underfootField(ctx, object) : null,
     here ? el('div', { class: 'field__hint' }, [
       el('strong', { text: `${fmtLength(up)} up: ` }),
       el('span', {
@@ -1137,6 +1166,22 @@ function wallRow(ctx, w, i) {
         title: `Remove wall ${i + 1}`, 'aria-label': `Remove wall ${i + 1}`,
         on: { click: () => ctx.removeWall(i) },
       }, icon(['M4 7h16', 'M9 7V4.5h6V7', 'M6.5 7l1 12.5h9l1-12.5', 'M10 11v5.5', 'M14 11v5.5'])),
+    ]),
+    /*
+     * What it is made of, so whatever touches it grips by that pair — the same
+     * rule as the floor. A wall saved before walls had materials keeps its own
+     * μ, and says so, until a material is chosen.
+     */
+    el('div', { class: 'wall-row__curveline' }, [
+      el('span', { class: 'wall-row__label', text: 'Made of' }),
+      select([
+        ...(w.material ? [] : [{ value: '', label: `As saved — μ ${fmtFixed(w.mu, 2)}` }]),
+        ...SURFACE_MATERIALS.map((m) => ({ value: m.id, label: m.label })),
+      ], w.material || '', (v) => ctx.setWall(i, { material: v }), {
+        class: 'select wall-row__material',
+        'aria-label': `What wall ${i + 1} is made of`,
+        'data-field': `wall:material:${i}`,
+      }),
     ]),
     el('div', { class: 'wall-row__curveline' }, [
       el('span', { class: 'wall-row__label', text: 'Curve' }),

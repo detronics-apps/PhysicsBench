@@ -36,7 +36,7 @@ import { disclosure, equations } from './models.js';
 import {
   describe as describeObject, shapeById, materialById, floats, rollsOn, pairBounce,
 } from './shapes.js';
-import { matchSurface, rollingFor } from './friction.js';
+import { matchSurface, rollingFor, floorFriction, surfaceMaterialById } from './friction.js';
 import { fluidById } from './drag.js';
 import { describeWorld, uniformFieldValid, everydayComparison } from './gravitation.js';
 import { isRealWall, wall as makeWall, MAX_WALLS } from './segments.js';
@@ -521,6 +521,9 @@ function bodyFor(spec, p, f, { space, surfaceRest, hasGround }) {
       : materialById(spec.materialId).bounce ?? p.restitution,
     muS: f.has('friction') ? p.muS : 0,
     muK: f.has('friction') ? p.muK : 0,
+    // With friction on, μ comes from this object's material against what it
+    // touches — the floor's material, or a wall's.
+    frictionByMaterial: f.has('friction'),
     colour: spec.colour,
   };
 }
@@ -673,6 +676,7 @@ export function build(stageId, p) {
         muS: p.muS,
         muK: p.muK,
         rolling: rollingFor(matchSurface(p.muS, p.muK)),
+        material: p.surfaceMaterial === 'custom' ? null : p.surfaceMaterial,
         restitution: p.restitution,
       }
       : null,
@@ -861,6 +865,7 @@ export function applyLive(world, p, features, { stageId } = {}) {
       materialId: fresh.materialId,
       muS: fresh.muS,
       muK: fresh.muK,
+      frictionByMaterial: fresh.frictionByMaterial,
       pos: atStart ? fresh.pos : b.pos,
       vel: atStart ? fresh.vel : b.vel,
       // Tilting the floor under something that has not moved yet tilts it too;
@@ -893,6 +898,7 @@ export function applyLive(world, p, features, { stageId } = {}) {
         muS: p.muS,
         muK: p.muK,
         rolling: rollingFor(matchSurface(p.muS, p.muK)),
+        material: p.surfaceMaterial === 'custom' ? null : p.surfaceMaterial,
         restitution: p.restitution,
       }
       : null,
@@ -978,7 +984,7 @@ function discloseFor(stageId, p, { object, planet, fluid, gravityMode, space, wa
     approximations.push('indicative-mu');
     numbers.push({
       label: 'Friction coefficients',
-      value: `μs ${p.muS}, μk ${p.muK}`,
+      value: frictionSummary(p),
       note: 'Indicative values. Published figures for the same pair of materials '
         + 'differ by more than a factor of two with surface finish, cleanliness '
         + 'and contact pressure.',
@@ -1185,9 +1191,10 @@ export function inputSummary(stageId, p) {
   if (f.has('ground') && !space) {
     add('The surface', [
       ['Tilt', `${fmtFixed(p.slopeDeg, 0)}°`],
-      f.has('friction') ? ['Static friction', `μs ${fmtFixed(p.muS, 2)}`] : null,
-      f.has('friction') ? ['Kinetic friction', `μk ${fmtFixed(p.muK, 2)}`] : null,
-      f.has('friction') ? ['Rolling resistance', `C_rr ${rollingFor(matchSurface(p.muS, p.muK))}`] : null,
+      f.has('friction') ? ['Made of', surfaceMaterialById(p.surfaceMaterial)?.label ?? 'Custom μ'] : null,
+      f.has('friction') ? ['Static friction', `μs ${fmtFixed(floorFriction(p, p.materialId).muS, 2)}`] : null,
+      f.has('friction') ? ['Kinetic friction', `μk ${fmtFixed(floorFriction(p, p.materialId).muK, 2)}`] : null,
+      f.has('friction') ? ['Rolling resistance', `C_rr ${floorFriction(p, p.materialId).rolling}`] : null,
     ]);
   }
 
@@ -1321,4 +1328,12 @@ export function vectorsFor(stageId, p = {}) {
   }
   out.push({ id: 'net', label: 'Net force (the sum of them all)', token: '--force-net', kind: 'force' });
   return out;
+}
+
+/** The friction in words, for the model card: per material when it is a pair. */
+function frictionSummary(p) {
+  const own = floorFriction(p, p.materialId);
+  if (own.custom) return `μs ${p.muS}, μk ${p.muK}, the same for everything`;
+  return `μs ${own.muS}, μk ${own.muK} for ${p.materialId} on ${p.surfaceMaterial}`
+    + (own.measured ? '' : ' (estimated — no published figure for this pair)');
 }

@@ -56,7 +56,8 @@ export const EXAMPLES = [
       mass: 12,
       materialId: 'pine',
       slopeDeg: 24,
-      // Wood on wood, which is a real pair rather than two round numbers.
+      // Pine on a wooden floor: wood on wood, a real measured pair.
+      surfaceMaterial: 'wood',
       muS: 0.5,
       muK: 0.3,
       // Nothing is pushing it. The whole question is what holds it up.
@@ -323,6 +324,7 @@ export const EXAMPLES = [
       pushSeconds: 0,
       slopeDeg: 8,
       // Wood on wood, so both objects meet exactly the same surface.
+      surfaceMaterial: 'wood',
       muS: 0.5,
       muK: 0.3,
       fluidId: 'vacuum',
@@ -1207,6 +1209,14 @@ export const EXAMPLES = [
       size: 0.12,
       mass: 0.6,
       materialId: 'rubber',
+      /*
+       * The level was tuned against these numbers, before floors and walls had
+       * materials: the track's walls keep their own μ 0.9 and the floor keeps
+       * these. No real pair gives this grip, and the jumps are sized to it.
+       */
+      surfaceMaterial: 'custom',
+      muS: 0.15,
+      muK: 0.09,
       x0: -18,
       dropHeight: 6.08,
       v0: 0,

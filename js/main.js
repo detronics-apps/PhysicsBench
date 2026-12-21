@@ -19,6 +19,7 @@
  * in a different costume.
  */
 
+import { surfaceMaterialById } from './friction.js';
 import { load, save, saveSoon, state, reset } from './state.js';
 import { el, svg, clear, toast, hideTooltip } from './ui/dom.js';
 import { capDiagramScale, dualLabel } from './ui/patterns.js';
@@ -78,7 +79,7 @@ import { cannonName } from './ui/bench.js';
 
 /** Bumped on every release. Read it before debugging anything: a stale cache
  *  serving yesterday's build has cost more time here than any actual bug. */
-export const APP_VERSION = '1.25.0';
+export const APP_VERSION = '1.26.0';
 
 const dom = {};
 let sim = { scenario: null, world: null, recorder: createRecorder(), key: '' };
@@ -2667,7 +2668,7 @@ function mediaNames() {
   const p = state.bench;
   const below = p.surfaceFluidId && p.surfaceFluidId !== 'solid'
     ? fluidById(p.surfaceFluidId)?.label
-    : 'Solid ground';
+    : (f.has('friction') && surfaceMaterialById(p.surfaceMaterial)?.label) || 'Solid ground';
   return {
     above: fluidById(p.fluidId)?.label || 'Air',
     below,
@@ -3150,7 +3151,8 @@ function context() {
       const maxX = Math.max(2, ...xs) + 1;
       const minY = sim.world.ground ? 0 : Math.min(-2, ...ys) - 1;
       const maxY = Math.max(2, ...ys) + 2;
-      draft.bench.walls = [...draft.bench.walls, ...boxWalls({ minX, maxX, minY, maxY })]
+      draft.bench.walls = [...draft.bench.walls,
+        ...boxWalls({ minX, maxX, minY, maxY }).map((w) => ({ ...w, material: 'wood' }))]
         .slice(0, 40);
     }),
 
@@ -3662,7 +3664,7 @@ function wireInput() {
     update((draft) => {
       draft.bench.walls = [...draft.bench.walls, {
         x1: pending.from.x, y1: pending.from.y, x2: pending.to.x, y2: pending.to.y,
-        bulge, restitution: 0.3, mu: 0.6,
+        bulge, restitution: 0.3, mu: 0.6, material: 'wood',
       }].slice(0, MAX_WALLS);
     });
   };

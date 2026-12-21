@@ -19,6 +19,7 @@
  * overwrite a perfectly good default. See references/pitfalls.md #8.
  */
 
+import { SURFACE_MATERIAL_IDS } from './friction.js';
 import { STAGES, MAX_OBJECTS } from './stages.js';
 import { MAX_WALLS } from './segments.js';
 import { CONTROL_MODES } from './control.js';
@@ -30,6 +31,9 @@ import { LEVEL_IDS, LAYOUTS } from './levels.js';
 import { ACHIEVEMENTS } from './achievements.js';
 
 const KEY = 'physics-bench';
+/** Liquids that can be the world underfoot. Everything else runny is the fluid above. */
+export const UNDERFOOT_LIQUIDS = ['water'];
+
 export const STATE_VERSION = 3;
 
 export const STAGE_IDS = STAGES.map((s) => s.id);
@@ -236,14 +240,17 @@ export const defaults = () => ({
     dropHeight: 0,
 
     /*
-     * The surface. The coefficients start on a real named pair rather than a
-     * round pair of numbers, so the selector opens on "steel on steel, oiled"
-     * instead of "a value of my own" — which would be the app admitting on
-     * first sight that it does not know what its own defaults represent.
+     * The surface: what the floor is made of. Friction is then looked up for
+     * each object's own material against it, because μ belongs to the pair
+     * touching. Wood, because that is what a bench is.
+     *
+     * 'custom' is the Advanced override, where muS and muK below apply to
+     * everything alike — "what would μ = 1.7 do?" is still a fair question.
      */
     slopeDeg: 0,
-    muS: 0.15,
-    muK: 0.09,
+    surfaceMaterial: 'wood',
+    muS: 0.5,
+    muK: 0.3,
 
     // The fluid.
     fluidId: 'air',
@@ -302,7 +309,7 @@ export const defaults = () => ({
      * which is a hand missing by a pixel and not a decision.
      */
     walls: [
-      { x1: 1.68, y1: 0, x2: 3.56, y2: 1.2, bulge: 0, restitution: 0.3, mu: 0.6 },
+      { x1: 1.68, y1: 0, x2: 3.56, y2: 1.2, bulge: 0, restitution: 0.3, mu: 0.6, material: 'wood' },
     ],
 
     /*
@@ -586,13 +593,22 @@ export function migrate(incoming) {
 
       dropHeight: clamp(b.dropHeight, 0, 500, d.dropHeight),
       slopeDeg: clamp(b.slopeDeg, -60, 60, d.slopeDeg),
+      /*
+       * A save from before surfaces had materials carried its friction as two
+       * numbers. Keep exactly those numbers, as the custom override, rather
+       * than quietly swapping in a material it never chose.
+       */
+      surfaceMaterial: oneOf(b.surfaceMaterial, [...SURFACE_MATERIAL_IDS, 'custom'],
+        b.surfaceMaterial === undefined && Number.isFinite(b.muS) ? 'custom' : d.surfaceMaterial),
       muS: clamp(b.muS, 0, 5, d.muS),
       // Kinetic friction cannot exceed static — that is not a preference, it is
       // what the two words mean.
       muK: Math.min(clamp(b.muK, 0, 5, d.muK), clamp(b.muS, 0, 5, d.muS)),
 
       fluidId: oneOf(b.fluidId, FLUID_IDS, d.fluidId),
-      surfaceFluidId: oneOf(b.surfaceFluidId, ['solid', ...FLUID_IDS], d.surfaceFluidId),
+      // Underfoot is solid or water. Honey, oil and the rest are only ever the
+      // fluid everything moves through, above the line.
+      surfaceFluidId: oneOf(b.surfaceFluidId, ['solid', ...UNDERFOOT_LIQUIDS], d.surfaceFluidId),
 
       restitution: clamp(b.restitution, 0, 1, d.restitution),
       collisions: bool(b.collisions, d.collisions),
@@ -693,6 +709,12 @@ function wallsFrom(incoming) {
       bulge: clamp(w.bulge, -1000, 1000, 0),
       restitution: clamp(w.restitution, 0, 1, 0.3),
       mu: clamp(w.mu, 0, 5, 0.6),
+      /*
+       * What it is made of; μ is looked up for whatever touches it. A wall
+       * saved before walls had materials keeps the μ it was saved with — null
+       * here, so the solver uses `mu` — rather than quietly turning to wood.
+       */
+      material: oneOf(w.material, SURFACE_MATERIAL_IDS, null),
     }))
     // A zero-length wall is a click that missed, not an obstacle.
     .filter((w) => Math.hypot(w.x2 - w.x1, w.y2 - w.y1) > 1e-6);

@@ -163,7 +163,7 @@ test('a tilted surface splits the weight, and the two parts add back up', () => 
     // Tilt is set under "the world it is on" now, and the step that owns the
     // floor is the friction step — but the split itself is unchanged, which is
     // the point of checking it here rather than trusting the move.
-    const { world } = run('friction', { mass: 4, slopeDeg, shapeId: 'cube', size: 0.4, pushForce: 0, pushSeconds: 0, muS: 0, muK: 0 });
+    const { world } = run('friction', { mass: 4, slopeDeg, shapeId: 'cube', size: 0.4, pushForce: 0, pushSeconds: 0, surfaceMaterial: 'custom', muS: 0, muK: 0 });
     const main = inspect(world, 'main');
     const rad = (slopeDeg * Math.PI) / 180;
     /*
@@ -232,7 +232,7 @@ test('step 5: energy lost to the fluid is on the books, not missing', () => {
 test('step 6: momentum survives the collision and kinetic energy does not', () => {
   const base = {
     mass: 1, mass2: 3, x0: 0, x2: 4, v0: 0, v2: 0,
-    pushForce: 40, pushSeconds: 1, fluidId: 'vacuum', muS: 0, muK: 0, slopeDeg: 0,
+    pushForce: 40, pushSeconds: 1, fluidId: 'vacuum', surfaceMaterial: 'custom', muS: 0, muK: 0, slopeDeg: 0,
     // Two bodies and a push, and nothing else on the bench. Said out loud
     // rather than inherited: the opening scene ships with a cannon in it, and a
     // cannon is a second source of momentum. A test about a closed system has

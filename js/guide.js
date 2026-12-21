@@ -595,6 +595,17 @@ export const categories = () => [...new Set(HOWTOS.map((h) => h.category))];
  */
 export const WHATS_NEW = {
   title: "What's new",
+  version: '1.26.0',
+  body: [
+    ['Friction comes from both materials',
+      'The floor now has a material of its own \u2014 asphalt, concrete, wood, steel, glass or ice '
+      + '\u2014 and so does every wall. Each object grips it by its own material, so a rubber ball '
+      + 'and a steel block on the same floor slide differently. Pairs nobody has measured say '
+      + '"estimated". Water is the one liquid you can put under the line; honey and the rest '
+      + 'are only the fluid everything moves through. Advanced keeps a custom \u03bc of your own.'],
+  ],
+},
+{
   version: '1.25.0',
   body: [
     ['Above the line, and below it',

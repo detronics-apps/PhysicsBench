@@ -1153,12 +1153,13 @@ test('no return is followed by a comment on the next line', () => {
 test('above the line is the air; the line and below it are what is underfoot', () => {
   const bench = read('../js/ui/bench.js');
   const sheet = bench.match(/export function sheet\(ctx, target\) \{[\s\S]*?\n\}/)[0];
-  assert.match(sheet, /target\?\.kind === 'ground'[\s\S]*?underfootField\(ctx, object\)/,
-    'the ground panel carries what the world is made of');
-  assert.match(sheet, /fluidSection\(ctx, object, \{ underfoot: false \}\)/,
-    'and the air panel leaves it to the ground');
-  // The page sidebar still shows it in the fluid panel, as it always has.
-  assert.match(bench, /function fluidSection\(ctx, object, \{ underfoot = true \} = \{\}\)/);
+  assert.match(sheet, /target\?\.kind === 'ground'[\s\S]*?surfaceSection\(ctx, object\)/,
+    'the ground panel is the surface panel');
+  // What the world is made of leads the surface panel, not the fluid panel.
+  const surface = bench.match(/function surfaceSection\(ctx, object\) \{[\s\S]*?\n\}/)[0];
+  assert.match(surface, /underfootField\(ctx, object\)/);
+  const fluid = bench.match(/function fluidSection\(ctx, object\) \{[\s\S]*?\n\}/)[0];
+  assert.doesNotMatch(fluid, /underfootField/);
 
   // In a liquid world the line is the top of the liquid, not the bed.
   const main = read('../js/main.js');

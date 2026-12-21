@@ -82,3 +82,37 @@ test('the description carries the range and the caveat, never a bare number', ()
   // A custom value says it is one rather than pretending to be a material.
   assert.match(describeSurface(null), /value of your own/);
 });
+
+/* ------------------------------------------------------- material pairs -- */
+import { pairFriction, floorFriction, SURFACE_MATERIALS } from '../js/friction.js';
+
+test('friction belongs to the pair: each object meets the floor by its own material', () => {
+  const rubber = floorFriction({ surfaceMaterial: 'steel' }, 'rubber');
+  const steel = floorFriction({ surfaceMaterial: 'steel' }, 'steel');
+  assert.notEqual(rubber.muS, steel.muS, 'two materials, one floor, two coefficients');
+  assert.equal(steel.muS, 0.74);
+  assert.equal(steel.measured, true);
+});
+
+test('a pair is the same whichever way round, and wood-like woods rub like wood', () => {
+  assert.deepEqual(pairFriction('steel', 'ice'), pairFriction('ice', 'steel'));
+  assert.equal(pairFriction('pine', 'wood').muS, 0.5);
+  assert.equal(pairFriction('pine', 'wood').measured, true);
+});
+
+test('a pair nobody has measured is an estimate, and says so', () => {
+  const lead = pairFriction('lead', 'asphalt');
+  assert.equal(lead.measured, false);
+  for (const s of SURFACE_MATERIALS) {
+    for (const m of ['helium', 'rubber', 'polystyrene', 'balsa', 'clay', 'osmium']) {
+      const mu = pairFriction(m, s.id);
+      assert.ok(mu.muS >= 0 && mu.muK <= mu.muS, `${m} on ${s.id}: μk must not exceed μs`);
+    }
+  }
+});
+
+test('custom μ is the Advanced override, the same for every material', () => {
+  const p = { surfaceMaterial: 'custom', muS: 1.7, muK: 1.2 };
+  assert.equal(floorFriction(p, 'rubber').muS, 1.7);
+  assert.equal(floorFriction(p, 'steel').muS, 1.7);
+});
