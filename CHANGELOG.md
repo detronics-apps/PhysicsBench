@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.25.0
+
+### Above the line, and below it
+
+Only a thin band around the surface line counted as the surface: tap above it and you got the air,
+on it the surface, and a finger's width below it the air again. The line and everything below it
+are now one thing — what the object stands on, or falls into — and tapping anywhere there opens it.
+Its panel is named for what is actually down there ("Water", "Solid ground") and starts with *what
+the world is made of*, so the water can be changed from the water. The air's panel is now about the
+air alone.
+
+Where the world is a liquid, the line that counts is the top of the liquid rather than the bed
+beneath it, so tapping into the water no longer counts as tapping the air.
+
+### Named either side of the line
+
+From the fluid step on, the drawing says what is on each side of the surface line, at its left
+edge: **Air** just above it, **Water** — or **Solid ground** — just below. The words are sized in
+screen pixels: the drawing is scaled to fit the screen, and a word sized for the drawing came out
+under five pixels tall on a phone.
+
 ## 1.24.0
 
 Walls and cannons work like everything else on the bench.

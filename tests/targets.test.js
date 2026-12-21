@@ -122,9 +122,12 @@ test('everything on the bench is reachable, in precedence order', () => {
   assert.deepEqual(hitTest(s, { x: 0, y: -40 }, o), { kind: 'body', id: 'main' });
   assert.deepEqual(hitTest(s, { x: -200, y: -10 }, o), { kind: 'cannon', id: 'cannon1' });
   assert.deepEqual(hitTest(s, { x: 200, y: 4 }, o), { kind: 'wall', id: '0' });
-  assert.deepEqual(hitTest(s, { x: -50, y: 2 }, o), { kind: 'ground' }, 'the line, away from the wall');
-  assert.deepEqual(hitTest(s, { x: -50, y: 400 }, o), { kind: 'planet' }, 'the mass beneath it');
+  assert.deepEqual(hitTest(s, { x: -50, y: 2 }, o), { kind: 'ground' }, 'on the line');
   assert.deepEqual(hitTest(s, { x: -50, y: -400 }, o), { kind: 'sky' }, 'and the air above');
+
+  // A world without a floor - the planet step - still reaches the planet.
+  const orbit = { ...s, ground: null };
+  assert.deepEqual(hitTest(orbit, { x: -50, y: 400 }, o), { kind: 'planet' });
 });
 
 test('a thing you placed beats the ground it stands on', () => {
@@ -138,12 +141,20 @@ test('a thing you placed beats the ground it stands on', () => {
   assert.equal(hitTest(s, { x: -200, y: 0 }, { minRadius: 12 }).kind, 'cannon');
 });
 
-test('the ground is a line, not everything below it', () => {
-  // Otherwise the planet is unreachable at every step that has both - and the
-  // two answer different questions: what you slide on, and what pulls you.
+test('the surface line and everything below it are the ground', () => {
+  /*
+   * It was a line: tap above it, the air; on it, the surface; a finger's width
+   * below it, the air again. A floor that is only its own top edge is not a
+   * floor. Above the line is the fluid around the object; the line and all of
+   * what is under it are what it stands on, or falls into.
+   */
   const s = bench();
-  assert.equal(hitTest(s, { x: -50, y: 11 }, { minRadius: 12 }).kind, 'ground');
-  assert.equal(hitTest(s, { x: -50, y: 40 }, { minRadius: 12 }).kind, 'planet');
+  const o = { minRadius: 12 };
+  assert.equal(hitTest(s, { x: -50, y: -13 }, o).kind, 'sky', 'just above the line');
+  assert.equal(hitTest(s, { x: -50, y: -11 }, o).kind, 'ground', 'a finger above still lands');
+  assert.equal(hitTest(s, { x: -50, y: 0 }, o).kind, 'ground', 'on it');
+  assert.equal(hitTest(s, { x: -50, y: 40 }, o).kind, 'ground', 'below it');
+  assert.equal(hitTest(s, { x: -50, y: 4000 }, o).kind, 'ground', 'far below it');
 });
 
 test('the ground follows its slope, pinned where it was measured', () => {
@@ -164,11 +175,10 @@ test('the ground follows its slope, pinned where it was measured', () => {
   assert.ok(Math.abs(groundAt(shifted, 500) + 100) < 1e-6);
   assert.ok(Math.abs(groundAt({ y: 7, slopeDeg: 0, x0: 999 }, -50) - 7) < 1e-6, 'flat is flat');
 
-  const s = { ...bench(), ground, walls: [], cannons: [], bodies: [] };
-  assert.equal(hitTest(s, { x: 100, y: -100 }, { minRadius: 12 }).kind, 'ground');
-  // Well under the sloped line, and comfortably inside the disc rather than
-  // half a unit outside its edge, which is what this asserted first.
-  assert.equal(hitTest(s, { x: 100, y: 200 }, { minRadius: 12 }).kind, 'planet', 'well under it');
+  // Above and below are measured against the slope, not against level.
+  const s = { bodies: [], walls: [], cannons: [], ground, planet: null };
+  assert.equal(hitTest(s, { x: 100, y: -150 }, { minRadius: 12 }).kind, 'sky', 'above the slope');
+  assert.equal(hitTest(s, { x: 100, y: -60 }, { minRadius: 12 }).kind, 'ground', 'under the slope');
 });
 
 test('a wall is measured to the segment, not to its ends', () => {

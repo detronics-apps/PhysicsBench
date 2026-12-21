@@ -595,8 +595,12 @@ export const categories = () => [...new Set(HOWTOS.map((h) => h.category))];
  */
 export const WHATS_NEW = {
   title: "What's new",
-  version: '1.24.0',
+  version: '1.25.0',
   body: [
+    ['Above the line, and below it',
+      'Tap anywhere above the surface line for the fluid around the object; tap the line or '
+      + 'anywhere below it for what is underfoot \u2014 solid ground, or the water it falls into. '
+      + 'Both are named at the left of the line, so you can see which is which.'],
     ['Select and move walls and cannons',
       'Tap a wall or a cannon and it lights up, with the same move handle as an object: drag '
       + 'the arrows to move it anywhere. The red bin at the top removes it.'],

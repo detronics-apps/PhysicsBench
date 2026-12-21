@@ -127,6 +127,7 @@ export function renderScene(world, {
   viewHeight = null,
   pull = null,
   picked = null,
+  media = null,
 } = {}) {
   /*
    * Set first, before any drawing or framing, because everything below reads
@@ -175,6 +176,10 @@ export function renderScene(world, {
   // The water goes on after the bed, so the strip sits between the surface
   // and the ground rather than over it.
   if (world.env?.surfaceFluid) root.appendChild(drawLiquid(cam, world.env, world.ground));
+  if (media && world.ground) {
+    const named = drawMedia(cam, world, media);
+    if (named) root.appendChild(named);
+  }
   /*
    * The altitudes worth knowing, when the view is tall enough to hold them.
    *
@@ -552,6 +557,45 @@ function drawGrid(cam, override = 'auto') {
  * heavier than the ground's, since a liquid is something you are *in* rather
  * than something you are on.
  */
+/**
+ * What is above the surface line and what is below it, named, at the left.
+ *
+ * The drawing shows a line and a tint and leaves the reader to remember which
+ * fluid they chose for which side. "Air" just above the line and "Water" just
+ * below it say it where the line is, which is the one place anybody looks
+ * when wondering why a thing floats.
+ *
+ * Placed against the left edge rather than in a legend, so each word sits on
+ * the side it describes; and only while the line is on screen.
+ *
+ * @param {{above:string, below:string}} media
+ */
+function drawMedia(cam, world, media) {
+  /*
+   * Sized in screen pixels, not canvas units. The canvas is 880 units wide
+   * however wide the screen is, so on a 375 px phone an 11-unit word is under
+   * five pixels tall. `media.unit` is canvas units per screen pixel, measured
+   * by the caller, so these read at 12 px everywhere.
+   */
+  const u = media.unit > 0 ? media.unit : 1;
+  const box = visibleWorld(cam);
+  const x = box.minX;
+  const lineY = world.env?.surfaceFluid
+    ? world.env.surfaceY ?? 0
+    : world.ground.y + x * Math.tan(((world.ground.slopeDeg || 0) * Math.PI) / 180);
+  const y = toScreen(cam, { x, y: lineY }).y;
+  if (!(y > 18 * u && y < VIEW_H - 18 * u)) return null;
+
+  const group = svg('g', { class: 'scene__media', 'aria-hidden': 'true' });
+  const word = (text, at) => svg('text', {
+    x: r(8 * u), y: r(at), fill: 'var(--text-dim)', 'font-size': r(12 * u), 'font-weight': 600,
+    'paint-order': 'stroke', stroke: 'var(--bg)', 'stroke-width': r(3 * u), 'stroke-linejoin': 'round',
+  }, text);
+  if (media.above) group.appendChild(word(media.above, y - 6 * u));
+  if (media.below) group.appendChild(word(media.below, y + 16 * u));
+  return group;
+}
+
 function drawLiquid(cam, env, ground) {
   const group = svg('g', { class: 'scene__liquid' });
   const y = clampY(toScreen(cam, { x: 0, y: env.surfaceY ?? 0 }).y);

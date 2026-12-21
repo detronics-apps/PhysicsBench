@@ -1149,3 +1149,27 @@ test('no return is followed by a comment on the next line', () => {
   const hits = files.filter((f) => /\breturn\s*\/\*/.test(fs.readFileSync(new URL(`../js/${String(f).replace(/\\/g, '/')}`, import.meta.url), 'utf8')));
   assert.deepEqual(hits, []);
 });
+
+test('above the line is the air; the line and below it are what is underfoot', () => {
+  const bench = read('../js/ui/bench.js');
+  const sheet = bench.match(/export function sheet\(ctx, target\) \{[\s\S]*?\n\}/)[0];
+  assert.match(sheet, /target\?\.kind === 'ground'[\s\S]*?underfootField\(ctx, object\)/,
+    'the ground panel carries what the world is made of');
+  assert.match(sheet, /fluidSection\(ctx, object, \{ underfoot: false \}\)/,
+    'and the air panel leaves it to the ground');
+  // The page sidebar still shows it in the fluid panel, as it always has.
+  assert.match(bench, /function fluidSection\(ctx, object, \{ underfoot = true \} = \{\}\)/);
+
+  // In a liquid world the line is the top of the liquid, not the bed.
+  const main = read('../js/main.js');
+  assert.match(main, /if \(world\.env\?\.surfaceFluid\) \{\s*\n\s*const top = at\(0, world\.env\.surfaceY/);
+});
+
+test('the drawing names the fluid above the line and below it', () => {
+  const scene = read('../js/ui/scene-svg.js');
+  assert.match(scene, /function drawMedia\(cam, world, media\)/);
+  const main = read('../js/main.js');
+  const fn = main.match(/function mediaNames\(\) \{[\s\S]*?\n\}/)[0];
+  assert.match(fn, /'Solid ground'/);
+  assert.match(fn, /if \(!f\?\.has\('fluid'\)/, 'only from the step where the fluid is a choice');
+});

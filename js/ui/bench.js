@@ -129,7 +129,7 @@ export function sheet(ctx, target) {
     push: () => (f.has('applied') && !extra ? pushSection(ctx) : null),
     world: () => (f.has('planet') ? worldSection(ctx) : null),
     surface: () => (f.has('ground') && !ctx.space ? surfaceSection(ctx) : null),
-    fluid: () => (f.has('fluid') ? fluidSection(ctx, object) : null),
+    fluid: () => (f.has('fluid') ? fluidSection(ctx, object, { underfoot: false }) : null),
     walls: () => (f.has('obstacles') ? wallsSection(ctx) : null),
     cannons: () => (f.has('obstacles') ? cannonsSection(ctx) : null),
     objects: () => (f.has('objects') ? objectsSection(ctx) : null),
@@ -141,6 +141,17 @@ export function sheet(ctx, target) {
    * teaching panels. Both are built by the same functions the page uses.
    */
   if (target?.kind === 'arrows') return [ctx.arrowPicker()].filter(Boolean);
+  /*
+   * The surface line and everything below it are one thing: what the object
+   * stands on, or falls into. So the ground's panel carries what the world is
+   * made of as well as the surface's friction and slope.
+   */
+  if (target?.kind === 'ground') {
+    const floor = f.has('ground') && !ctx.space ? surfaceSection(ctx) : null;
+    const underneath = f.has('fluid') && f.has('ground') && !ctx.space ? underfootField(ctx, object) : null;
+    const body = floor?.querySelector('.section__body');
+    return [underneath, ...(body ? [...body.childNodes] : [])].filter(Boolean);
+  }
   // One cannon, the one that was tapped — not the list of every cannon's every slider.
   if (target?.kind === 'cannon' && Number.isInteger(target.index)) {
     return f.has('obstacles') ? cannonPanel(ctx, target.index) : [];
@@ -739,7 +750,39 @@ function surfaceSection(ctx) {
   ].filter(Boolean), { key: 'surface' });
 }
 
-function fluidSection(ctx, object) {
+/**
+ * What the world is made of underfoot — solid ground, or a liquid to fall into.
+ *
+ * Its own builder because it is reached two ways. The sidebar shows it inside
+ * the fluid panel, as it always has. Interactive shows it with the ground,
+ * because tapping below the surface line is asking about what is down there,
+ * and tapping the air above it should be about the air.
+ */
+function underfootField(ctx, object) {
+  const { params: p, set } = ctx;
+  const f = ctx.features;
+  const surface = p.surfaceFluidId && p.surfaceFluidId !== 'solid' && !ctx.space
+    ? fluidById(p.surfaceFluidId)
+    : null;
+  return !f.has('ground') || ctx.space ? null : selectField('What the world is made of',
+      [{ value: 'solid', label: 'Solid ground' },
+        ...FLUIDS.filter((x) => x.density > 0).map((x) => ({ value: x.id, label: x.label }))],
+      p.surfaceFluidId, (v) => set('surfaceFluidId', v), {
+        key: 'surfaceFluidId',
+        hint: surface
+          ? `Below the line is ${surface.label.toLowerCase()} at ${surface.density} kg/m³, and there `
+            + 'is nothing to stand on. The object falls in and settles where its own density '
+            + `puts it — ${object.density < surface.density
+              ? `at ${fmtFixed(object.density, 0)} kg/m³ it is lighter than that, so it will float, `
+                + `with ${fmtFixed((object.density / surface.density) * 100, 0)}% of it under the surface`
+              : `at ${fmtFixed(object.density, 0)} kg/m³ it is denser than that, so it will sink`}.`
+          : 'Solid ground. Choose a liquid and the floor goes away: the object falls into it '
+            + 'rather than onto it, and you can watch buoyancy arrive rather than start out '
+            + 'already applied.',
+      });
+}
+
+function fluidSection(ctx, object, { underfoot = true } = {}) {
   const { params: p, set, at } = ctx;
   const f = ctx.features;
   const table = FLUIDS.find((x) => x.id === p.fluidId) || FLUIDS[0];
@@ -803,22 +846,7 @@ function fluidSection(ctx, object) {
      * wherever its density says it should. Nothing is switched on to make that
      * happen - the collider is simply gone, and buoyancy was always there.
      */
-    !f.has('ground') || ctx.space ? null : selectField('What the world is made of',
-      [{ value: 'solid', label: 'Solid ground' },
-        ...FLUIDS.filter((x) => x.density > 0).map((x) => ({ value: x.id, label: x.label }))],
-      p.surfaceFluidId, (v) => set('surfaceFluidId', v), {
-        key: 'surfaceFluidId',
-        hint: surface
-          ? `Below the line is ${surface.label.toLowerCase()} at ${surface.density} kg/m³, and there `
-            + 'is nothing to stand on. The object falls in and settles where its own density '
-            + `puts it — ${object.density < surface.density
-              ? `at ${fmtFixed(object.density, 0)} kg/m³ it is lighter than that, so it will float, `
-                + `with ${fmtFixed((object.density / surface.density) * 100, 0)}% of it under the surface`
-              : `at ${fmtFixed(object.density, 0)} kg/m³ it is denser than that, so it will sink`}.`
-          : 'Solid ground. Choose a liquid and the floor goes away: the object falls into it '
-            + 'rather than onto it, and you can watch buoyancy arrive rather than start out '
-            + 'already applied.',
-      }),
+    underfoot ? underfootField(ctx, object) : null,
     here ? el('div', { class: 'field__hint' }, [
       el('strong', { text: `${fmtLength(up)} up: ` }),
       el('span', {

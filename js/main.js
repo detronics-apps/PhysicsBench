@@ -78,7 +78,7 @@ import { cannonName } from './ui/bench.js';
 
 /** Bumped on every release. Read it before debugging anything: a stale cache
  *  serving yesterday's build has cost more time here than any actual bug. */
-export const APP_VERSION = '1.24.0';
+export const APP_VERSION = '1.25.0';
 
 const dom = {};
 let sim = { scenario: null, world: null, recorder: createRecorder(), key: '' };
@@ -1923,6 +1923,16 @@ function targetScene() {
      */
     ground: (() => {
       if (!world.ground) return null;
+      /*
+       * The surface line the reader sees. Where the world is made of a liquid
+       * that is the top of the liquid, not the bed under it: the water and the
+       * bed are both "what is below the line", and tapping the water should not
+       * count as tapping the air.
+       */
+      if (world.env?.surfaceFluid) {
+        const top = at(0, world.env.surfaceY ?? 0);
+        return { x0: top.x, y: top.y, slopeDeg: 0 };
+      }
       // Pinned at the point actually measured - world x = 0 - rather than at
       // canvas x = 0, which is a different place as soon as the view moves.
       const p = at(0, world.ground.y);
@@ -2132,7 +2142,8 @@ function sheetTitle(target) {
     const shape = shapeById(body.shapeId)?.label || 'Object';
     return `${shape} · ${fmtFixed(body.mass, body.mass < 10 ? 2 : 0)} kg`;
   }
-  if (target.kind === 'ground') return 'The surface';
+  // Named for what is down there, as the label on the drawing names it.
+  if (target.kind === 'ground') return mediaNames()?.below || 'The surface';
   if (target.kind === 'planet') {
     return worldById(state.bench.planetId)?.label || 'The world it is on';
   }
@@ -2643,6 +2654,29 @@ function openSheetAt(sectionId) {
 }
 
 /**
+ * The names of what is above the surface line and what is below it.
+ *
+ * From the fluid step on, where the fluid around the object is a choice and
+ * the world under it can be a liquid. Before that the space above the floor
+ * is modelled as empty — the drag of air arrives with that step — and naming
+ * it would be naming a choice nobody has been offered yet.
+ */
+function mediaNames() {
+  const f = sim.scenario?.features;
+  if (!f?.has('fluid') || !f.has('ground') || sim.scenario?.space) return null;
+  const p = state.bench;
+  const below = p.surfaceFluidId && p.surfaceFluidId !== 'solid'
+    ? fluidById(p.surfaceFluidId)?.label
+    : 'Solid ground';
+  return {
+    above: fluidById(p.fluidId)?.label || 'Air',
+    below,
+    // Canvas units per screen pixel, so the words are sized for the screen.
+    unit: stageShape.w > 0 ? VIEW_W / stageShape.w : 1,
+  };
+}
+
+/**
  * The throw being aimed, or null.
  *
  * Only while a drag that has committed to being a throw is actually running —
@@ -2746,6 +2780,7 @@ function paint(force = false) {
     // fills the screen instead of letterboxing inside it.
     viewHeight: stageCanvasHeight(),
     picked: input.picked,
+    media: mediaNames(),
     pull: pullPreview(),
     selectedId: state.selectedId,
     vectors: state.vectors,

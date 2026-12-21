@@ -161,14 +161,20 @@ export function hitTest(scene, at, { minRadius = 0 } = {}) {
   }
 
   /*
-   * Then the ground line, which is a line and not the half-plane below it.
+   * Then the surface line *and everything below it* — what the object stands
+   * on, or falls into, is one thing whether you tap its edge or its depth.
    *
-   * Treating everything under it as "the ground" would make the planet
-   * unreachable at every step that has both, and the two are different
-   * questions: the surface is what you slide on, the world is what pulls.
+   * It was a line, so a tap a finger's width below it fell through to the air
+   * above: tap above the line, the air; on it, the surface; below it, the air
+   * again. A floor that is only its own top edge is not a floor.
+   *
+   * The line counts a finger's width either side, so aiming at it from above
+   * still lands. In canvas units y grows downwards, so "below" is larger.
+   * A world with a floor has no planet body to compete with — the planet step
+   * has no floor — so nothing is hidden underneath.
    */
   const ground = scene?.ground;
-  if (ground && Math.abs(at.y - groundAt(ground, at.x)) <= minRadius) return { kind: 'ground' };
+  if (ground && at.y >= groundAt(ground, at.x) - minRadius) return { kind: 'ground' };
 
   const planet = scene?.planet;
   if (planet && Math.hypot(at.x - planet.x, at.y - planet.y) <= planet.radius) {
