@@ -2179,3 +2179,57 @@ html[data-layout='interactive'][data-page='bench'] .stage-wrap {
   input[type='range'] { height: 44px; }
   input[type='checkbox'] { width: 24px; height: 24px; }
 }
+
+/* ======================================================================== *
+ * The view controls, the add button and the height readout.
+ * ======================================================================== */
+
+/*
+ * Bottom right, a column: pan, zoom in, zoom out, home — then the graphs at the
+ * foot, nearest the timeline they belong with.
+ */
+.stage-ui__cluster--br { flex-direction: column; align-items: flex-end; }
+.stage-ui__view { display: flex; flex-direction: column; gap: var(--space-2); }
+.corner__btn svg { display: block; }
+.corner__btn[aria-pressed='true'] {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+  color: var(--panel);
+}
+
+/*
+ * The height, under the corner buttons rather than behind them. The drawing
+ * used to print it at the same spot as the level button, where in this mode
+ * it could not be read and could not be touched.
+ */
+.readout-height {
+  position: absolute;
+  top: calc(44px + var(--space-2));
+  left: 0;
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+  font-size: 12px; color: var(--text-dim);
+}
+.readout-height[hidden] { display: none; }
+.readout-height__label { font-weight: 600; }
+.readout-height__input {
+  width: 5.5em;
+  padding: 4px var(--space-2);
+  text-align: right;
+}
+/* Off the floor it is a reading, not a setting: it should not look like a box
+   that takes typing. */
+.readout-height.is-reading .readout-height__input {
+  border-color: transparent;
+  background: none;
+  pointer-events: none;
+}
+
+/* In Interactive the drawing's own copy of the height sits behind the level
+   button; the readout above replaces it. Exports keep it. */
+html[data-layout='interactive'][data-page='bench'] #stage .scene__elevation { display: none; }

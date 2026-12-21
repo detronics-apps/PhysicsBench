@@ -1,5 +1,55 @@
 # Changelog
 
+## 1.21.0
+
+Four things from testing Interactive on a phone and a desktop.
+
+### Pan, zoom and home are always on screen
+
+Each of them had a gesture — drag the background, pinch, double-tap — and every gesture is
+invisible. A reader who had not been told had a drawing they could not move, and a mouse has no
+pinch at all. They are buttons now, down the right-hand side above the graphs button.
+
+**Pan** is a toggle: while it is on, every drag moves the view, including one that starts on an
+object — a crowded bench has nowhere empty to start a background drag. **Home** fits the bench and
+then holds that framing, rather than handing the camera back to the automatic re-fitting that pins
+the object to the middle. And **the scroll wheel zooms**, about the point under the pointer — in
+Interactive only, because on the page layout the wheel scrolls the page and a drawing that
+swallowed it would trap the reader halfway down. Firefox reports a wheel notch in *lines* rather
+than pixels; converting first stops the same wheel zooming thirty times slower in one browser.
+
+### A plus for whatever this step can add
+
+Beside the step button, holding everything that can be put on the bench at this step: **another
+mass from step two**, objects from the fluid step, walls and cannons on the playground. On the first
+step there is nothing to add, so the button is not drawn. It replaced the adds that were the top of
+the menu, because adding is what people do most and the menu is what they open least.
+
+Masses could not be added before step five at all. Each added object now remembers the earliest
+step it belongs to, so a mass added at step two stays on every step after. The bench's own extra
+ball keeps the meaning it always had — the fluid step onwards — because letting it into step two
+would have put a third, uninvited body beside the two masses that step is about. One function now
+answers "which objects are on the bench here" for the world, the sidebar and the structural key, so
+they cannot disagree.
+
+### The graphs button is a graph
+
+It was the character U+25A6 — a square with a grid in it — which on a phone renders as a plain
+square, and a plain square beside a timeline reads as Stop. All the corner icons are now line
+drawings in the current colour, which say the same thing on every device.
+
+### The height is under the buttons, and you can type it
+
+The drawing printed the selected object's height in its top-left corner, which in Interactive is
+exactly where the level button sits. It is a box under the corner buttons now, and an input: type a
+height and the object moves there — at the start or mid-run, as the drag handle beside it does —
+and drag it by the handle and the number follows. Enter commits explicitly rather than relying on
+the blur that follows it.
+
+Dragging was also storing the object's *centre* height where the bench stores the gap beneath it,
+so every drag lifted the object by its own radius on the next rebuild and the box disagreed with
+the field it edits. Fixed.
+
 ## 1.20.1
 
 ### How to use sits after the last rule

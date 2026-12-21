@@ -15,7 +15,9 @@ import {
   explain as explainSpec, equationPanel as equationFor, equationTriangle, quizPanel,
 } from './explain.js';
 import { equation, EQUATIONS, triangleFor } from '../models.js';
-import { stageById, featuresAt, pushState, pushRange, equationsAt, MAX_OBJECTS } from '../stages.js';
+import {
+  stageById, featuresAt, pushState, pushRange, equationsAt, MAX_OBJECTS, extrasAt,
+} from '../stages.js';
 import { CONTROL_MODES, modeById, controlStatus } from '../control.js';
 import { boxWalls, wallAngle, wallLength, arcLength, isCurved, MAX_WALLS } from '../segments.js';
 import { exampleById } from '../examples.js';
@@ -909,7 +911,9 @@ function objectEditor(ctx, selected) {
 
 function objectsSection(ctx) {
   const { params: p, state } = ctx;
-  const extras = p.objects || [];
+  // Only what is on the bench at this step: an object added at step five is
+  // not on step two, and listing it there would be a row for nothing on screen.
+  const extras = extrasAt(p, state.stage);
   const selected = extras.find((o) => o.id === state.selectedId) || null;
 
   const rows = extras.map((o, i) => {

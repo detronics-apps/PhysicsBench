@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   STAGES, stageById, stageIndex, featuresAt, build, applyPush, pushState,
-  channelsFor, vectorsFor, applyLive, structuralKey, MAX_OBJECTS, inSpace,
+  channelsFor, vectorsFor, applyLive, structuralKey, MAX_OBJECTS, inSpace, extrasAt,
   collisionsOn, collisionsForced, startPosition, pushRange, equationsAt,
 } from '../js/stages.js';
 import { defaults, VECTOR_IDS } from '../js/state.js';
@@ -1269,4 +1269,26 @@ test('the starting velocity is a speed and a bearing, and both reach the body', 
   const flat = build('push', { ...defaults().bench, v0: 5 }).world.bodies.find((b) => b.id === 'main');
   assert.equal(flat.vel.y, 0);
   assert.equal(flat.vel.x, 5);
+});
+
+test('masses can be added from step two, and each stays from the step it was added', () => {
+  /*
+   * The bench ships with one extra ball that belongs to the fluid step. If
+   * "objects are allowed here" were all it took, that ball would appear at
+   * step two beside the two masses the step is about - a third, uninvited
+   * body pulling on both. So each object remembers the earliest step it
+   * belongs to, and one without that memory keeps the meaning it always had.
+   */
+  const seed = { id: 'o2', mass: 1, size: 0.4, shapeId: 'sphere', x: 1, y: 0, vx: 0, vy: 0 };
+  const added = { ...seed, id: 'o3', x: 5, from: 'two-masses' };
+  const p = { ...defaults().bench, objects: [seed, added] };
+
+  assert.deepEqual(extrasAt(p, 'push').map((o) => o.id), [], 'step one has no extras at all');
+  assert.deepEqual(extrasAt(p, 'two-masses').map((o) => o.id), ['o3'], 'only the one added there');
+  assert.deepEqual(extrasAt(p, 'friction').map((o) => o.id), ['o3'], 'and it stays');
+  assert.deepEqual(extrasAt(p, 'fluid').map((o) => o.id), ['o2', 'o3'], 'the seed joins where it always did');
+
+  // And the world agrees with the list.
+  const ids = build('two-masses', p).world.bodies.map((b) => b.id);
+  assert.ok(ids.includes('o3') && !ids.includes('o2'), `step two built ${ids.join(', ')}`);
 });

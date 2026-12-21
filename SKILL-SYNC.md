@@ -11,6 +11,8 @@ than a recipient of them.
 
 ## Adopted
 
+- **r16** · Interactive: the view is operable by sight — 2026-12-21 *(v1.21.0; built here. The
+  revision line still waits on r11–r13 and r15, which have not been checked against this app)*
 - **r14** · Settings and How to sit together after the rule — 2026-12-15 *(v1.20.1; adopted ahead
   of r11–r13, which are still to check: the revision line above stays at r10 until they are)*
 - **r10** · mobile-first as a standing standard — 2026-11-05 *(both of its unusual items came out

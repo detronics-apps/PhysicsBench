@@ -595,8 +595,20 @@ export const categories = () => [...new Set(HOWTOS.map((h) => h.category))];
  */
 export const WHATS_NEW = {
   title: "What's new",
-  version: '1.20.1',
+  version: '1.21.0',
   body: [
+    ['Pan, zoom and home, always on screen',
+      'In Interactive they are buttons down the right-hand side now, not only gestures nobody '
+      + 'can see. Pan claims every drag while it is on, home fits the bench and holds it, and '
+      + 'the scroll wheel zooms about the pointer.'],
+    ['A plus for whatever this step can add',
+      'Beside the step button. From step two it adds another mass; from the fluid step, '
+      + 'objects; on the playground, walls and cannons too. On the first step there is nothing '
+      + 'to add, so there is no button. Adding just puts the thing on the bench.'],
+    ['Type a height',
+      'The height of whatever you have selected sits under the corner buttons instead of behind '
+      + 'them, and it is a box you can type in: the object moves to the height you give it, and '
+      + 'dragging it by its handle moves the number.'],
     ['How to use sits at the end of the step bar',
       'The step bar now reads the seven steps, then Examples and Things to find, then a line '
       + 'and How to use on its own at the end — the tab about the app, fenced off from the '

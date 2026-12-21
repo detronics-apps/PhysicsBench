@@ -669,6 +669,12 @@ function objectsFrom(b, d) {
       y: clamp(o.y, -500, 500, 0),
       vx: clamp(o.vx, -500, 500, 0),
       vy: clamp(o.vy, -500, 500, 0),
+      /*
+       * The earliest step it belongs to. Absent on everything made before
+       * masses could be added from step two, which is the right reading of it:
+       * those objects belonged to the fluid step onwards and still do.
+       */
+      ...(STAGE_IDS.includes(o.from) ? { from: o.from } : {}),
     }));
 }
 

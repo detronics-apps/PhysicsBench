@@ -26,7 +26,33 @@
  * with any menu the reader had open.
  */
 
-import { el, clear } from './dom.js';
+import { el, svg, clear } from './dom.js';
+
+/*
+ * The icons on the drawing, drawn rather than typed.
+ *
+ * A glyph from a font carries whatever the font thinks it looks like: the
+ * graphs button was U+25A6, a square with a grid in it, which on a phone
+ * renders as a plain square — a Stop button, sitting beside the transport.
+ * Line drawings in `currentColor` say the same thing on every device and
+ * follow the theme, which is what the brand spec asks of every icon anyway.
+ */
+const ICON_PATHS = {
+  plus: ['M12 5v14', 'M5 12h14'],
+  graph: ['M4 4v16h16', 'M7 15l4-5 3 3 6-7'],
+  zoomIn: ['M10.5 4.5a6 6 0 1 0 0 12a6 6 0 1 0 0-12', 'M15 15l5 5', 'M10.5 8v5', 'M8 10.5h5'],
+  zoomOut: ['M10.5 4.5a6 6 0 1 0 0 12a6 6 0 1 0 0-12', 'M15 15l5 5', 'M8 10.5h5'],
+  home: ['M4 11.5L12 5l8 6.5', 'M6.5 10v9h11v-9'],
+  pan: ['M12 3v18', 'M3 12h18', 'M9 6l3-3 3 3', 'M9 18l3 3 3-3', 'M6 9l-3 3 3 3', 'M18 9l3 3-3 3'],
+};
+
+function icon(name) {
+  return svg('svg', {
+    width: '20', height: '20', viewBox: '0 0 24 24', 'aria-hidden': 'true',
+    fill: 'none', stroke: 'currentColor', 'stroke-width': '1.9',
+    'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+  }, ICON_PATHS[name].map((d) => svg('path', { d })));
+}
 import { LEVELS, INTERACTIVE, levelById } from '../levels.js';
 import { STAGES } from '../stages.js';
 import { ACHIEVEMENTS } from '../achievements.js';
@@ -174,38 +200,64 @@ export function stageFurniture({ state, actions }) {
    */
   const f = actions.features || new Set();
   const drawing = state.ui.tool === 'wall';
+
+  /*
+   * Everything that can be put on the bench at this step, behind a plus.
+   *
+   * Its own button rather than the first items in the menu, because adding is
+   * the thing a reader does most and the menu is the thing they open least.
+   * The list is built from the step's own features, so it grows as the steps
+   * do: a mass from step two, where a third body first means something, and
+   * walls and cannons on the playground. On the first step there is nothing to
+   * add, and the button is not drawn — a plus that offers nothing is a control
+   * that looks broken.
+   *
+   * A mass until the fluid step, an object from then on: the same action, the
+   * same list, named for what the step is about.
+   */
+  const objectsWord = f.has('fluid') ? 'an object' : 'a mass';
+  const addItems = [
+    f.has('objects') ? {
+      label: `Add ${objectsWord}`,
+      note: f.has('fluid')
+        ? 'Another one on the bench, beside what is already there'
+        : 'Another body for everything else to pull on, and be pulled by',
+      field: 'add:object',
+      go: actions.addObject,
+    } : null,
+    f.has('obstacles') ? {
+      label: drawing ? 'Stop drawing walls' : 'Draw a wall',
+      note: drawing
+        ? 'Back to tapping things to change them'
+        : 'Then drag across the bench to lay one down',
+      current: drawing,
+      field: 'add:wall',
+      go: actions.toggleWallTool,
+    } : null,
+    f.has('obstacles') ? {
+      label: 'Add a box of walls',
+      note: 'Four of them, around what is on the bench',
+      field: 'add:box',
+      go: actions.addBox,
+    } : null,
+    f.has('obstacles') ? {
+      label: 'Add a cannon',
+      note: 'Aim it, set the shot, and it fires on a timer',
+      field: 'add:cannon',
+      go: actions.addCannon,
+    } : null,
+  ].filter(Boolean);
+  const add = addItems.length ? menuFor('add', {
+    label: icon('plus'),
+    title: 'Put something on the bench',
+    items: addItems,
+  }) : null;
+
   const menu = menuFor('menu', {
     label: '☰',
-    title: 'Add something, take something away, or change what is drawn',
+    title: 'What is on the bench, the arrows, and how this works',
     align: 'right',
     items: [
-      f.has('objects') ? {
-        label: 'Add an object',
-        note: 'Another one on the bench, beside what is already there',
-        field: 'add:object',
-        go: actions.addObject,
-      } : null,
-      f.has('obstacles') ? {
-        label: drawing ? 'Stop drawing walls' : 'Draw a wall',
-        note: drawing
-          ? 'Back to tapping things to change them'
-          : 'Then drag across the bench to lay one down',
-        current: drawing,
-        field: 'add:wall',
-        go: actions.toggleWallTool,
-      } : null,
-      f.has('obstacles') ? {
-        label: 'Add a box of walls',
-        note: 'Four of them, around what is on the bench',
-        field: 'add:box',
-        go: actions.addBox,
-      } : null,
-      f.has('obstacles') ? {
-        label: 'Add a cannon',
-        note: 'Aim it, set the shot, and it fires on a timer',
-        field: 'add:cannon',
-        go: actions.addCannon,
-      } : null,
       f.has('objects') ? {
         label: 'What is on the bench',
         note: 'Everything you have added, each with a way to take it off',
@@ -249,7 +301,7 @@ export function stageFurniture({ state, actions }) {
   const graphs = actions.graphs || [];
   const strip = state.ui.strip;
   const graphMenu = graphs.length ? menuFor('graphs', {
-    label: '▦',
+    label: icon('graph'),
     title: strip
       ? 'A graph is on screen. Tap to swap it, or to put it away.'
       : 'Keep one graph on screen while you watch',
@@ -271,22 +323,77 @@ export function stageFurniture({ state, actions }) {
     ],
   }) : null;
 
+  /*
+   * Pan, zoom and home, always on screen.
+   *
+   * Every one of them has a gesture — drag the background, pinch, double-tap —
+   * and none of the gestures can be seen. A reader who has not been told about
+   * them has a drawing they cannot move, and a reader with a mouse has no pinch
+   * at all. The buttons are the version that can be found by looking.
+   */
+  const viewBtn = (name, label, field, go, pressed = null) => el('button', {
+    class: 'corner__btn', type: 'button',
+    title: label, 'aria-label': label, 'data-field': `view:${field}`,
+    'aria-pressed': pressed === null ? null : String(pressed),
+    on: { click: go },
+  }, icon(name));
+  const panning = state.ui.tool === 'pan';
+  const view = el('div', { class: 'stage-ui__view' }, [
+    viewBtn('pan', panning ? 'Panning: every drag moves the view. Tap to stop.' : 'Pan: make every drag move the view',
+      'pan', actions.togglePan, panning),
+    viewBtn('zoomIn', 'Zoom in', 'in', () => actions.zoomBy(1.5)),
+    viewBtn('zoomOut', 'Zoom out', 'out', () => actions.zoomBy(1 / 1.5)),
+    viewBtn('home', 'Home: fit the bench back on screen', 'home', actions.fitView),
+  ]);
+
+  /*
+   * How high the selected thing is — below the corner buttons rather than
+   * behind them, where the drawing used to print it.
+   *
+   * An input, where there is a floor to be above: type a height and the thing
+   * moves to it; drag it with its handle and the number follows. Off the floor
+   * — in orbit, in space — it is a reading rather than a setting, because
+   * "height" there is a distance to a surface the reader cannot place things
+   * against.
+   */
+  const height = el('label', { class: 'readout-height', hidden: true }, [
+    el('span', { class: 'readout-height__label', text: 'Height' }),
+    el('input', {
+      class: 'input readout-height__input', type: 'text', inputmode: 'decimal',
+      'data-field': 'readout:height', 'aria-label': 'Height above the ground, in metres',
+      on: {
+        change: (e) => actions.setHeight(e.target.value),
+        /*
+         * Enter commits, explicitly. Leaving it to the blur that follows works
+         * only when the browser counts the edit as a change, and a value set any
+         * other way than by typing is not counted — which is how Enter appeared
+         * to do nothing in the number fields before.
+         */
+        keydown: (e) => {
+          if (e.key !== 'Enter') return;
+          actions.setHeight(e.target.value);
+          e.target.blur();
+        },
+      },
+    }),
+    el('span', { class: 'readout-height__unit', text: 'm' }),
+  ]);
+
   return [
     /*
      * What the view is doing, for a moment, while two fingers are in the way
      * of reading the grid.
      */
     el('div', { class: 'zoom-said', hidden: true, 'aria-live': 'polite' }),
-    el('div', { class: 'stage-ui__cluster stage-ui__cluster--tl' }, [levels, steps]),
+    el('div', { class: 'stage-ui__cluster stage-ui__cluster--tl' }, [levels, steps, add].filter(Boolean)),
+    height,
     el('div', { class: 'stage-ui__cluster stage-ui__cluster--tr' }, [menu, leave]),
     /*
      * Bottom right, not bottom left: the drawing prints its grid size in the
      * bottom-left corner, and the transport's Play button is below. The first
      * placement covered Play outright, so the bench could not be started.
      */
-    graphMenu
-      ? el('div', { class: 'stage-ui__cluster stage-ui__cluster--br' }, [graphMenu])
-      : null,
+    el('div', { class: 'stage-ui__cluster stage-ui__cluster--br' }, [view, graphMenu].filter(Boolean)),
   ].filter(Boolean);
 }
 
@@ -453,15 +560,23 @@ export function renderStageUI(host, spec) {
    */
   const existing = host.querySelector('.sheet');
   const active = document.activeElement;
-  const editing = !!active && existing?.contains(active)
-    && (active.tagName === 'INPUT' || active.tagName === 'SELECT'
-      || active.tagName === 'TEXTAREA' || active.isContentEditable);
-  const keep = editing ? existing : null;
+  const isField = !!active && (active.tagName === 'INPUT' || active.tagName === 'SELECT'
+    || active.tagName === 'TEXTAREA' || active.isContentEditable);
+  const keep = isField && existing?.contains(active) ? existing : null;
   if (keep) keep.remove();
+
+  /*
+   * The height readout is a field too, and the same rule holds: a render while
+   * somebody is typing a height must not replace the box they are typing in.
+   */
+  const oldHeight = host.querySelector('.readout-height');
+  const keepHeight = isField && oldHeight?.contains(active) ? oldHeight : null;
+  if (keepHeight) keepHeight.remove();
 
   clear(host);
   for (const node of stageFurniture(spec)) host.appendChild(node);
   host.appendChild(satellites(spec.actions));
+  if (keepHeight) host.querySelector('.readout-height')?.replaceWith(keepHeight);
 
   if (keep) {
     /*
@@ -499,3 +614,25 @@ document.addEventListener('pointerdown', (event) => {
     }
   }
 }, true);
+
+/**
+ * Show the selected thing's height, or hide the readout.
+ *
+ * Called from the paint loop, so it writes and never measures — and it never
+ * overwrites a value somebody is in the middle of typing.
+ *
+ * @param {Node} host
+ * @param {{value:number, editable:boolean}|null} reading
+ */
+export function showHeight(host, reading) {
+  const box = host?.querySelector('.readout-height');
+  if (!box) return;
+  if (!reading || !Number.isFinite(reading.value)) { box.hidden = true; return; }
+  box.hidden = false;
+  const input = box.querySelector('input');
+  input.readOnly = !reading.editable;
+  box.classList.toggle('is-reading', !reading.editable);
+  if (document.activeElement !== input) {
+    input.value = reading.value < 10 ? reading.value.toFixed(2) : reading.value.toFixed(1);
+  }
+}

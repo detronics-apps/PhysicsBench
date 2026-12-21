@@ -53,7 +53,9 @@ import {
 } from './achievements.js';
 import { vec, len, ZERO } from './vec.js';
 import { angleDelta } from './orient.js';
-import { advance, inspect, totals, createWorld, snapshot as snapWorld } from './world.js';
+import {
+  advance, inspect, totals, createWorld, snapshot as snapWorld, elevation,
+} from './world.js';
 import { createRecorder, record, frameAt, endTime, trailAt } from './recorder.js';
 
 import {
@@ -63,7 +65,7 @@ import { renderGraph } from './ui/graph-svg.js';
 import { renderInspector, renderTotals, renderBodyPicker } from './ui/inspector.js';
 import { renderTransport, transportNote } from './ui/transport.js';
 import {
-  renderStageUI, placeSatellites, sheetOpen, setSheet,
+  renderStageUI, placeSatellites, sheetOpen, setSheet, showHeight,
 } from './ui/stage-ui.js';
 import { hitTest, sectionsFor } from './targets.js';
 import {
@@ -75,7 +77,7 @@ import * as bench from './ui/bench.js';
 
 /** Bumped on every release. Read it before debugging anything: a stale cache
  *  serving yesterday's build has cost more time here than any actual bug. */
-export const APP_VERSION = '1.20.1';
+export const APP_VERSION = '1.21.0';
 
 const dom = {};
 let sim = { scenario: null, world: null, recorder: createRecorder(), key: '' };
@@ -1701,6 +1703,15 @@ export function render({ controls = true } = {}) {
       openSheet: openSheetAt,
       closeSheet: () => { setSheet(null); render(); },
       grabMove,
+      setHeight,
+      fitView,
+      zoomBy,
+      // Pan is the existing tool: while it is on, every drag moves the view —
+      // including one that starts on an object, which is what a crowded bench
+      // needs and the background drag cannot give.
+      togglePan: () => update((draft) => {
+        draft.ui.tool = draft.ui.tool === 'pan' ? 'none' : 'pan';
+      }, { sim: 'none' }),
       /*
        * The push belongs to the main object — it is the force this bench
        * applies, and there is one of it. An extra object is given motion
@@ -2106,19 +2117,99 @@ function throwBody(id, { vx, vy }) {
  */
 function placeBody(id, { x, y }) {
   const round = (v) => Math.round(v * 1000) / 1000;
-  const onGround = !!sim.scenario?.features?.has('ground') && !sim.scenario?.space;
+  const onGround = isOnGround();
+  /*
+   * On a floor, what is stored is the gap under the object — "drop it from",
+   * and the same number the height readout shows — not where its centre is.
+   * This stored the centre, so every drag lifted the object by its own radius
+   * on the next rebuild, and the readout disagreed with the field it edits.
+   */
+  const body = sim.world?.bodies?.find((b) => b.id === id);
+  const lift = onGround && body ? supportOf(body) : 0;
   update((draft) => {
     if (id === 'main') {
       draft.bench.x0 = round(x);
-      if (onGround) draft.bench.dropHeight = round(Math.max(0, y));
+      if (onGround) draft.bench.dropHeight = round(Math.max(0, y - lift));
       else draft.bench.y0 = round(y);
       return;
     }
     const object = draft.bench.objects.find((o) => o.id === id);
     if (!object) return;
     object.x = round(x);
-    object.y = round(y);
+    object.y = round(onGround ? Math.max(0, y - lift) : y);
   });
+}
+
+/** Whether this step stands things on a floor, where "height" means a gap. */
+const isOnGround = () => !!sim.scenario?.features?.has('ground') && !sim.scenario?.space;
+
+/** How far a body's centre sits above whatever it rests on. */
+const supportOf = (b) => (b.kind === 'ball' ? b.radius : (b.height || 0) / 2);
+
+/**
+ * Set the selected thing's height from the readout.
+ *
+ * The same field the sidebar edits — `dropHeight` for the main object, an
+ * object's own `y` for the others — so the number typed here and the slider
+ * there are one value, never two that can disagree.
+ */
+function setHeight(text) {
+  const h = Number(String(text).replace(',', '.'));
+  const id = state.selectedId;
+  if (!Number.isFinite(h) || !id || !isOnGround()) { render(); return; }
+  const value = Math.round(Math.max(0, h) * 1000) / 1000;
+
+  /*
+   * Moved now, not at the next reset.
+   *
+   * A start position only reaches a running world while its clock is at zero
+   * — that is the rule for the sidebar, where the field is labelled as a start.
+   * This box is not: it sits beside the object and says how high it *is*, and
+   * the handle beside it moves the object whenever it is dragged. A number you
+   * type in that box and the object then not moving would make the two ways of
+   * setting one height disagree. So the object is lifted to the typed gap
+   * along the floor's own normal — which is what the gap is measured along —
+   * and the parameter is written as well, so a reset agrees.
+   */
+  const live = sim.world?.bodies?.find((b) => b.id === id);
+  const gap = live ? elevation(sim.world, id) : null;
+  if (live && gap !== null && Number.isFinite(gap) && sim.world.ground) {
+    const theta = ((sim.world.ground.slopeDeg || 0) * Math.PI) / 180;
+    const by = value - gap;
+    live.pos = vec(live.pos.x - Math.sin(theta) * by, live.pos.y + Math.cos(theta) * by);
+  }
+
+  update((draft) => {
+    if (id === 'main') { draft.bench.dropHeight = value; return; }
+    const object = draft.bench.objects.find((o) => o.id === id);
+    if (object) object.y = value;
+  });
+}
+
+/**
+ * Frame the whole bench, then hold the framing.
+ *
+ * Shared by the Home button and the double-tap, which are two ways of asking
+ * the same question.
+ */
+function fitView() {
+  update((draft) => {
+    // `autoView` is already a view; wrapping it in `boxView` again fed a view
+    // where a world box belongs and framed on NaN.
+    draft.view.camera = { mode: 'manual', ...autoView(shownWorld(), 'main') };
+  }, { sim: 'none' });
+  sayZoom('Fitted to the bench');
+}
+
+/** Zoom about the middle of the screen, for the buttons. */
+function zoomBy(factor) {
+  update((draft) => { takeManualView(draft); }, { sim: 'none' });
+  const v = state.view.camera;
+  const next = zoomAbout(v, { x: v.cx, y: v.cy }, factor);
+  Object.assign(state.view.camera, next);
+  saveSoon();
+  paint(true);
+  sayZoom(viewWidthSaid());
 }
 
 /**
@@ -2310,12 +2401,7 @@ function endGesture(event) {
        * a reader double-tapping is trying to recover *from* — they want to see
        * the whole bench again, not to be followed by a locked camera.
        */
-      update((draft) => {
-        // `autoView` is already a view; wrapping it in `boxView` again fed a
-        // view where a world box belongs and framed on NaN.
-        draft.view.camera = { mode: 'manual', ...autoView(shownWorld(), 'main') };
-      }, { sim: 'none' });
-      sayZoom('Fitted to the bench');
+      fitView();
       return true;
     }
     resolveTap(g.hit);
@@ -2465,6 +2551,16 @@ function paint(force = false) {
   // One style write, no measurement: the stage was measured when it changed.
   placeSatellites(dom.stageUI, selectionPoint(),
     { w: stageShape.overW, h: stageShape.overH });
+
+  /*
+   * The height of whatever is selected, every frame, so dragging it by its
+   * handle moves the number with it. A value write, never a measurement, and
+   * never over the top of somebody typing.
+   */
+  if (interactive()) {
+    const up = state.selectedId ? elevation(ctx.world, state.selectedId) : null;
+    showHeight(dom.stageUI, up === null ? null : { value: Math.max(0, up), editable: isOnGround() });
+  }
 
   /*
    * Everything that is words and numbers is redrawn far less often than the
@@ -2694,6 +2790,12 @@ function context() {
         y: 0,
         vx: 0,
         vy: 0,
+        /*
+         * Which step it belongs from. Added before the fluid step, it belongs
+         * from where it was added and stays on every step after; added from the
+         * fluid step on, it means exactly what an extra object always meant.
+         */
+        ...(stageIndex(draft.stage) < stageIndex('fluid') ? { from: draft.stage } : {}),
       }]);
       draft.selectedId = draft.bench.objects[draft.bench.objects.length - 1].id;
     }),
@@ -3155,6 +3257,31 @@ function wireInput() {
       paint(true);
     }
   });
+
+  /*
+   * The scroll wheel zooms, in Interactive — about the point under the pointer,
+   * so the thing you are looking at stays under it.
+   *
+   * Only in Interactive. On the page layout the wheel scrolls the page, and a
+   * drawing that swallowed it would trap a reader halfway down with no way past
+   * the bench. Here nothing scrolls, so the wheel has nothing better to do.
+   *
+   * Lines are turned into pixels first: Firefox reports a notch of the wheel as
+   * three lines rather than a hundred pixels, and without the conversion the
+   * same wheel zooms thirty times more slowly in one browser than another.
+   */
+  dom.stage.addEventListener('wheel', (event) => {
+    if (!interactive() || state.page !== 'bench') return;
+    const about = pointerToWorld(event);
+    if (!about) return;
+    event.preventDefault();
+    const px = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+    takeManualView(state);
+    Object.assign(state.view.camera, zoomAbout(state.view.camera, about, Math.exp(-px * 0.0015)));
+    saveSoon();
+    paint(true);
+    sayZoom(viewWidthSaid());
+  }, { passive: false });
 
   dom.stage.addEventListener('pointerleave', () => {
     // A pointer that has left the drawing is not somewhere the object should

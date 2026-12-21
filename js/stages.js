@@ -99,7 +99,9 @@ export const STAGES = [
     id: 'two-masses',
     label: 'A second mass',
     short: 'Two masses',
-    features: ['applied', 'shape', 'second-mass', 'mutual-gravity'],
+    // From here on more masses can be put on the bench: step two is the first
+    // place where a third one means something — every pair pulls on every other.
+    features: ['applied', 'shape', 'second-mass', 'mutual-gravity', 'objects'],
     /*
      * Started means they have visibly pulled together — which at everyday
      * masses never happens, so the hint stays until the reader makes them
@@ -122,7 +124,7 @@ export const STAGES = [
     id: 'planet',
     label: 'Grow it into a planet',
     short: 'Gravity',
-    features: ['applied', 'shape', 'second-mass', 'mutual-gravity', 'planet'],
+    features: ['applied', 'shape', 'second-mass', 'mutual-gravity', 'planet', 'objects'],
     /*
      * Moving, *or* no longer where it was put.
      *
@@ -161,7 +163,7 @@ export const STAGES = [
     id: 'friction',
     label: 'Friction',
     short: 'Friction',
-    features: ['applied', 'planet', 'ground', 'shape', 'space', 'friction'],
+    features: ['applied', 'planet', 'ground', 'shape', 'space', 'friction', 'objects'],
     done: ({ params, main }) => !!main
       && (main.speed > 0.5 || Math.abs(params.slopeDeg ?? 0) > 1),
     hint: 'Open “The surface” and give it something slippery to sit on, then '
@@ -303,7 +305,33 @@ export const inSpace = (stageId, p) =>
  * the question anyone actually has, and it has to mean the same thing whether
  * the ramp is tilted or not.
  */
-export function objectList(p, f) {
+/**
+ * The extra objects that are on the bench at this step.
+ *
+ * Each one remembers the earliest step it belongs to, in `from`. Masses can be
+ * added from step two now, and an added mass should stay through every step
+ * after — but the bench has always shipped with one extra ball that belongs to
+ * the fluid step, and letting *that* into step two would put a third, uninvited
+ * body beside the two the step is about. So an object without `from` keeps the
+ * meaning it always had — the fluid step onwards — and only one added earlier
+ * appears earlier.
+ *
+ * One function, used by everything that asks, so the world, the structural
+ * key and the sidebar cannot disagree about which objects exist.
+ */
+export function extrasAt(p, stageId) {
+  const f = featuresAt(stageId);
+  if (!f.has('objects')) return [];
+  const here = stageIndex(stageId);
+  return (p.objects || [])
+    .slice(0, MAX_OBJECTS - 1)
+    .filter((o) => here >= stageIndex(STAGE_FROM(o.from)));
+}
+
+/** A step id an object can belong from, defaulting to where extras began. */
+const STAGE_FROM = (id) => (STAGES.some((s) => s.id === id) ? id : 'fluid');
+
+export function objectList(p, f, stageId = null) {
   /*
    * Deep space has no surface, so "drop it from" has nothing to measure from
    * and the plain y is the placement instead.
@@ -342,7 +370,12 @@ export function objectList(p, f) {
     main: true,
   }];
   if (f.has('objects')) {
-    for (const [i, o] of (p.objects || []).slice(0, MAX_OBJECTS - 1).entries()) {
+    // With no step to ask about, every listed object, as it always was.
+    const extras = stageId ? extrasAt(p, stageId) : (p.objects || []).slice(0, MAX_OBJECTS - 1);
+    for (const o of extras) {
+      // The colour follows the object's place in the whole list, so it does not
+      // change colour when an earlier one is not on this step.
+      const i = (p.objects || []).indexOf(o);
       list.push({
         id: o.id || `o${i + 2}`,
         mass: o.mass,
@@ -557,7 +590,7 @@ export function build(stageId, p) {
   const g = planet ? planet.g : 0;
 
   const surfaceRest = (obj, spec) => startPosition(spec, obj, p, f, { hasGround, onWorld });
-  const specs = objectList(p, f);
+  const specs = objectList(p, f, stageId);
   const bodies = specs.map((spec) => bodyFor(spec, p, f, { space, surfaceRest, hasGround }));
 
   /*
@@ -714,7 +747,7 @@ export const collisionsForced = (f) => f.has('mutual-gravity');
  */
 export function structuralKey(stageId, p) {
   const f = featuresAt(stageId);
-  const objects = f.has('objects') ? (p.objects || []) : [];
+  const objects = extrasAt(p, stageId);
   return [
     stageId,
     p.worldMode,
@@ -782,7 +815,7 @@ export function applyLive(world, p, features, { stageId } = {}) {
   const g = planet ? planet.g : 0;
   const atStart = world.t <= 1e-9;
 
-  const specs = new Map(objectList(p, f).map((s) => [s.id, s]));
+  const specs = new Map(objectList(p, f, stageId).map((s) => [s.id, s]));
   const surfaceRest = (obj, spec) => startPosition(spec, obj, p, f, { hasGround, onWorld });
 
   const bodies = world.bodies.map((b) => {

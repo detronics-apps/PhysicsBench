@@ -992,3 +992,58 @@ test('each object opens its own panel, not the first one\u2019s', () => {
   const main = read('../js/main.js');
   assert.match(main, /canPush: state\.selectedId === 'main'/);
 });
+
+// --- Interactive: the controls that can be found by looking ----------------
+
+test('pan, zoom and home are always on screen in Interactive', () => {
+  /*
+   * Each has a gesture - drag, pinch, double-tap - and none of the gestures can
+   * be seen. A reader who has not been told has a drawing they cannot move, and
+   * a reader with a mouse has no pinch at all.
+   */
+  const ui = read('../js/ui/stage-ui.js');
+  for (const field of ['pan', 'in', 'out', 'home']) {
+    assert.match(ui, new RegExp(`'${field}'`), `no ${field} button`);
+  }
+  assert.match(ui, /class: 'stage-ui__view'/);
+});
+
+test('the wheel zooms in Interactive and only there', () => {
+  // On the page layout the wheel scrolls the page; a drawing that swallowed
+  // it would trap a reader halfway down with no way past the bench.
+  const main = read('../js/main.js');
+  const wheel = main.match(/addEventListener\('wheel', \(event\) => \{[\s\S]*?\}, \{ passive: false \}\);/)[0];
+  assert.match(wheel, /if \(!interactive\(\) \|\| state\.page !== 'bench'\) return;/);
+  assert.match(wheel, /zoomAbout\(state\.view\.camera, about,/, 'about the pointer, not the middle');
+  assert.match(wheel, /deltaMode === 1/, 'lines turned into pixels');
+});
+
+test('the plus offers what this step can add, and is absent when nothing can', () => {
+  const ui = read('../js/ui/stage-ui.js');
+  assert.match(ui, /const add = addItems\.length \? menuFor\('add'/, 'not drawn when it would offer nothing');
+  assert.match(ui, /f\.has\('fluid'\) \? 'an object' : 'a mass'/, 'a mass until the fluid step');
+  // The adds moved out of the hamburger rather than being duplicated there.
+  const menu = ui.match(/const menu = menuFor\('menu', \{[\s\S]*?\n  \}\);/)[0];
+  assert.ok(!/add:object|add:wall|add:box|add:cannon/.test(menu), 'adds are still in the hamburger too');
+});
+
+test('the corner icons are drawn, not typed', () => {
+  /*
+   * The graphs button was U+25A6, which on a phone renders as a plain square:
+   * a Stop button, sitting beside the transport.
+   */
+  const ui = read('../js/ui/stage-ui.js');
+  assert.match(ui, /label: icon\('graph'\)/);
+  assert.match(ui, /label: icon\('plus'\)/);
+  assert.ok(!ui.includes("label: '\u25A6'"), 'the square glyph is back');
+});
+
+test('the height box survives a render while it is being typed in, and Enter commits', () => {
+  const ui = read('../js/ui/stage-ui.js');
+  assert.match(ui, /const keepHeight = isField && oldHeight\?\.contains\(active\)/);
+  assert.match(ui, /if \(e\.key !== 'Enter'\) return;\s*\n\s*actions\.setHeight\(e\.target\.value\);/);
+  // And a typed height moves the object now, as the handle beside it does.
+  const main = read('../js/main.js');
+  const fn = main.match(/function setHeight\(text\) \{[\s\S]*?\n\}/)[0];
+  assert.match(fn, /live\.pos = vec\(/);
+});
