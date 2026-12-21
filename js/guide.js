@@ -603,11 +603,6 @@ export const WHATS_NEW = {
       + 'and a steel block on the same floor slide differently. Pairs nobody has measured say '
       + '"estimated". Water is the one liquid you can put under the line; honey and the rest '
       + 'are only the fluid everything moves through. Advanced keeps a custom \u03bc of your own.'],
-  ],
-},
-{
-  version: '1.25.0',
-  body: [
     ['Above the line, and below it',
       'Tap anywhere above the surface line for the fluid around the object; tap the line or '
       + 'anywhere below it for what is underfoot \u2014 solid ground, or the water it falls into. '
