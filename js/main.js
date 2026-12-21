@@ -77,7 +77,7 @@ import * as bench from './ui/bench.js';
 
 /** Bumped on every release. Read it before debugging anything: a stale cache
  *  serving yesterday's build has cost more time here than any actual bug. */
-export const APP_VERSION = '1.21.0';
+export const APP_VERSION = '1.22.0';
 
 const dom = {};
 let sim = { scenario: null, world: null, recorder: createRecorder(), key: '' };
@@ -1704,6 +1704,22 @@ export function render({ controls = true } = {}) {
       closeSheet: () => { setSheet(null); render(); },
       grabMove,
       setHeight,
+      /*
+       * Only an added object can be deleted. The main one is what every step is
+       * about, and the second mass at step two is the step.
+       */
+      canDelete: !!state.selectedId && (state.bench.objects || []).some((o) => o.id === state.selectedId),
+      deleteName: (() => {
+        const n = (state.bench.objects || []).findIndex((o) => o.id === state.selectedId);
+        return n >= 0 ? `object ${n + 2}` : null;
+      })(),
+      deleteSelected: () => {
+        const id = state.selectedId;
+        setSheet(null);
+        ctx.removeObject(id);
+        state.selectedId = null;
+        render();
+      },
       fitView,
       zoomBy,
       // Pan is the existing tool: while it is on, every drag moves the view —
@@ -1813,6 +1829,22 @@ function stageCanvasHeight() {
  */
 function measureStage() {
   if (!dom.stage) return false;
+
+  /*
+   * How much of the bottom of the screen the timeline and the graph strip
+   * take, for the popups to stand clear of. Written every time, before the
+   * early return below: the strip can come and go without the drawing's shape
+   * changing at all.
+   */
+  if (interactive()) {
+    const tops = [dom.transportHost, dom.strip]
+      .filter((n) => n && n.offsetHeight > 0)
+      .map((n) => n.getBoundingClientRect().top);
+    if (tops.length) {
+      const chrome = Math.max(0, Math.round(window.innerHeight - Math.min(...tops)));
+      document.documentElement.style.setProperty('--chrome-bottom', `${chrome}px`);
+    }
+  }
   const box = dom.stage.getBoundingClientRect();
   const w = Math.round(box.width);
   const h = Math.round(box.height);
@@ -2138,6 +2170,38 @@ function placeBody(id, { x, y }) {
     object.x = round(x);
     object.y = round(onGround ? Math.max(0, y - lift) : y);
   });
+}
+
+/**
+ * Put a running body where, and going how fast, the panel now says.
+ *
+ * At the start of a run there is nothing to do — the live update already
+ * builds every body from its start values while the clock reads zero. After
+ * that, position and velocity are what the simulation has been computing, and
+ * only an explicit change from the reader should overwrite them.
+ */
+function nudgeLive(id, patch) {
+  const live = sim.world?.bodies?.find((b) => b.id === id);
+  if (!live || !(sim.world.t > 1e-9)) return;
+
+  if ('vx' in patch || 'vy' in patch) {
+    live.vel = vec(patch.vx ?? live.vel.x, patch.vy ?? live.vel.y);
+  }
+  if ('x' in patch) live.pos = vec(patch.x, live.pos.y);
+  if ('y' in patch) {
+    if (isOnGround() && sim.world.ground) {
+      // On a floor the stored y is the gap beneath it, measured along the
+      // floor's normal, exactly as the height box sets it.
+      const gap = elevation(sim.world, id);
+      if (gap !== null && Number.isFinite(gap)) {
+        const theta = ((sim.world.ground.slopeDeg || 0) * Math.PI) / 180;
+        const by = Math.max(0, patch.y) - gap;
+        live.pos = vec(live.pos.x - Math.sin(theta) * by, live.pos.y + Math.cos(theta) * by);
+      }
+    } else {
+      live.pos = vec(live.pos.x, patch.y);
+    }
+  }
 }
 
 /** Whether this step stands things on a floor, where "height" means a gap. */
@@ -2784,6 +2848,13 @@ function context() {
         mass: 1,
         size: 0.4,
         shapeId: 'sphere',
+        /*
+         * A material, always. Left out, the object borrowed one in the physics
+         * and had none in the panel: its material list came up blank and the
+         * bounce note beside it described a pair of materials that were not
+         * the ones on the bench.
+         */
+        materialId: 'rubber',
         // Placed beside the last one rather than on top of it, because two
         // objects starting inside each other resolve by flinging apart.
         x: last ? last.x + 1.5 : 3,
@@ -2807,9 +2878,24 @@ function context() {
       draft.bench.objects = [];
       draft.selectedId = 'main';
     }),
-    setObject: (id, patch) => update((draft) => {
-      draft.bench.objects = draft.bench.objects.map((o) => (o.id === id ? { ...o, ...patch } : o));
-    }),
+    setObject: (id, patch) => {
+      /*
+       * Where it is and how fast it is going take effect *now*, not at the next
+       * reset.
+       *
+       * They used to be start values only: set "moving at" to zero while the
+       * bench was running and the object went on at its old speed, so the
+       * slider read 0 over an object plainly moving at 6.5 m/s — which looks
+       * exactly like a reading the app is calculating and will not let you
+       * change. The height box and the drag handle already move a thing the
+       * moment they are used; the panel beside them now does the same, and the
+       * value is still written as the start, so a reset agrees with it.
+       */
+      nudgeLive(id, patch);
+      update((draft) => {
+        draft.bench.objects = draft.bench.objects.map((o) => (o.id === id ? { ...o, ...patch } : o));
+      });
+    },
 
     /* --------------------------------------------------------- walls -- */
     setTool: (tool) => update((draft) => {

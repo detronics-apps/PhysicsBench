@@ -44,6 +44,7 @@ const ICON_PATHS = {
   zoomOut: ['M10.5 4.5a6 6 0 1 0 0 12a6 6 0 1 0 0-12', 'M15 15l5 5', 'M8 10.5h5'],
   home: ['M4 11.5L12 5l8 6.5', 'M6.5 10v9h11v-9'],
   pan: ['M12 3v18', 'M3 12h18', 'M9 6l3-3 3 3', 'M9 18l3 3 3-3', 'M6 9l-3 3 3 3', 'M18 9l3 3-3 3'],
+  trash: ['M4 7h16', 'M9 7V4.5h6V7', 'M6.5 7l1 12.5h9l1-12.5', 'M10 11v5.5', 'M14 11v5.5'],
 };
 
 function icon(name) {
@@ -388,6 +389,25 @@ export function stageFurniture({ state, actions }) {
     el('div', { class: 'stage-ui__cluster stage-ui__cluster--tl' }, [levels, steps, add].filter(Boolean)),
     height,
     el('div', { class: 'stage-ui__cluster stage-ui__cluster--tr' }, [menu, leave]),
+    /*
+     * Delete, top centre, and only while something that can go is selected.
+     *
+     * Not on the object and not among its satellites: a destructive button
+     * under the thumb that is placing or pushing the thing is a mistake waiting
+     * to happen. Up here it is a deliberate reach, red so it cannot be taken
+     * for anything else, and absent the rest of the time so it is never a
+     * button that does nothing. The main object is never offered: the bench is
+     * about it, and every step needs it.
+     */
+    actions.canDelete ? el('div', { class: 'stage-ui__cluster stage-ui__cluster--tc' }, [
+      el('button', {
+        class: 'corner__btn corner__btn--danger', type: 'button',
+        'data-field': 'corner:delete',
+        title: `Take ${actions.deleteName || 'it'} off the bench`,
+        'aria-label': `Take ${actions.deleteName || 'it'} off the bench`,
+        on: { click: () => actions.deleteSelected() },
+      }, icon('trash')),
+    ]) : null,
     /*
      * Bottom right, not bottom left: the drawing prints its grid size in the
      * bottom-left corner, and the transport's Play button is below. The first

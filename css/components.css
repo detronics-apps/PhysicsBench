@@ -1882,7 +1882,18 @@ html[data-level='simple'] .corner__itemNote { display: none; }
  * watch what it does, and a modal would cover the one thing worth looking at. */
 
 .sheet {
-  position: fixed;
+  /*
+   * Absolute, inside the overlay — not fixed to the window.
+   *
+   * Fixed, it was measured against the whole screen, and the bottom of the
+   * screen is the timeline: the panel came up over Play, Step and Reset, so
+   * the run could not be started or stopped while it was open. The overlay
+   * covers only the drawing, so a panel at its bottom sits above the timeline
+   * by construction, whatever height the timeline and the graph strip have.
+   * (A non-modal dialog is not in the top layer, so it is placed like any
+   * other element.)
+   */
+  position: absolute;
   z-index: 40;
   margin: 0;
   padding: 0;
@@ -1906,7 +1917,7 @@ html[data-level='simple'] .corner__itemNote { display: none; }
 .sheet {
   inset: auto 0 0 0;
   width: 100%;
-  max-height: 44dvh;
+  max-height: min(44dvh, 100%);
   border-width: 1px 0 0;
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -1971,7 +1982,8 @@ html[data-level='simple'] .corner__itemNote { display: none; }
      * something that failed to load. The cap is what stops a long panel
      * running off the bottom.
      */
-    max-height: 100dvh;
+    /* The transport floats over the bottom of the drawing in landscape. */
+    max-height: calc(100% - 56px);
     border-width: 0 0 0 1px;
     border-radius: var(--radius-lg) 0 0 var(--radius-lg);
     padding-right: env(safe-area-inset-right, 0px);
@@ -1981,7 +1993,7 @@ html[data-level='simple'] .corner__itemNote { display: none; }
 /* On a wide screen it is a panel in the corner, not a bar across the window. */
 @media (min-width: 900px) and (min-height: 560px) {
   .sheet {
-    inset: auto auto var(--space-4) var(--space-4);
+    inset: auto auto 0 0;
     width: 360px;
     max-height: min(70dvh, 560px);
     border-width: 1px;
@@ -2233,3 +2245,26 @@ html[data-layout='interactive'][data-page='bench'] .stage-wrap {
 /* In Interactive the drawing's own copy of the height sits behind the level
    button; the readout above replaces it. Exports keep it. */
 html[data-layout='interactive'][data-page='bench'] #stage .scene__elevation { display: none; }
+
+/* Delete: top centre, red, and only there while something deletable is selected. */
+.stage-ui__cluster--tc { top: 0; left: 50%; transform: translateX(-50%); }
+.corner__btn--danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+.corner__btn--danger:hover { background: var(--danger); filter: brightness(1.1); border-color: var(--danger); }
+
+/*
+ * Popups clear the timeline in Interactive.
+ *
+ * The toast and the "you found something" card were placed a fixed distance
+ * from the bottom of the window — which in this mode is the timeline, so both
+ * landed on Play. `--chrome-bottom` is the height of the timeline and any
+ * graph strip, measured with the stage, so they sit just above whatever is
+ * there.
+ */
+html[data-layout='interactive'][data-page='bench'] .toast,
+html[data-layout='interactive'][data-page='bench'] .unlock {
+  bottom: calc(var(--chrome-bottom, 56px) + var(--space-3));
+}

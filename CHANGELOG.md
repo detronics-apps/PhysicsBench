@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.22.0
+
+### "Moving at" means now
+
+An added object's position and velocity were start values only. Set "moving at" to zero while the
+bench was running and the object carried on at its old speed, under a slider reading 0 — which
+looks exactly like a reading the app is calculating and will not let you change. They take effect
+on the running object at once now, as the height box and the drag handle already did, and are still
+written as the start so a reset agrees with them.
+
+Added objects also had no material: the physics borrowed a default while the panel's material list
+came up blank, and the bounce note beside it described a pair of materials that were not on the
+bench. A new object is rubber, visibly.
+
+### Delete an object you added
+
+A red button with a bin, top centre, while an added object is selected. Not on the object and not
+among its satellites, where a destructive button would sit under the thumb that is placing or
+pushing the thing. The main object is never offered, because every step is about it.
+
+### Panels and messages stay off the timeline
+
+The panel was fixed to the window, and the bottom of the window is the timeline — so it came up
+over Play, Step and Reset. It is placed inside the drawing's own area now, which ends where the
+timeline begins. The toast and the "you found something" card sit above the timeline and any
+graph strip, measured, rather than a fixed distance from the bottom.
+
 ## 1.21.0
 
 Four things from testing Interactive on a phone and a desktop.

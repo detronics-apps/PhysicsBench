@@ -1047,3 +1047,41 @@ test('the height box survives a render while it is being typed in, and Enter com
   const fn = main.match(/function setHeight\(text\) \{[\s\S]*?\n\}/)[0];
   assert.match(fn, /live\.pos = vec\(/);
 });
+
+test('position and velocity in the panel take effect at once', () => {
+  /*
+   * They were start values only: "moving at" set to zero mid-run left the
+   * object going at its old speed under a slider reading 0, which looks like
+   * a reading the app calculates and will not let you change.
+   */
+  const main = read('../js/main.js');
+  const set = main.match(/setObject: \(id, patch\) => \{[\s\S]*?\n    \},/)[0];
+  assert.match(set, /nudgeLive\(id, patch\);/);
+  const nudge = main.match(/function nudgeLive\(id, patch\) \{[\s\S]*?\n\}/)[0];
+  assert.match(nudge, /live\.vel = vec\(/);
+  assert.match(nudge, /sim\.world\.t > 1e-9/, 'at the start the live update already does it');
+  // And an added object always has a material, or its list comes up blank.
+  assert.match(main, /shapeId: 'sphere',\s*\n(\s*\/\*[\s\S]*?\*\/\s*\n)?\s*materialId: 'rubber',/);
+});
+
+test('delete is top centre, red, and only for an object that was added', () => {
+  const ui = read('../js/ui/stage-ui.js');
+  assert.match(ui, /actions\.canDelete \? el\('div', \{ class: 'stage-ui__cluster stage-ui__cluster--tc' \}/);
+  assert.match(ui, /corner__btn--danger/);
+  const main = read('../js/main.js');
+  assert.match(main, /canDelete: !!state\.selectedId && \(state\.bench\.objects \|\| \[\]\)\.some/,
+    'the main object is never offered');
+});
+
+test('the sheet and the popups stand clear of the timeline', () => {
+  /*
+   * Fixed to the window, the panel came up over Play, Step and Reset, and the
+   * toast and the found-something card landed on them too.
+   */
+  const css = read('../css/components.css');
+  const sheet = css.match(/\.sheet \{[\s\S]*?\n\}/)[0];
+  assert.match(sheet, /position: absolute;/);
+  assert.match(css, /\.toast,\s*\nhtml\[data-layout='interactive'\]\[data-page='bench'\] \.unlock \{\s*\n\s*bottom: calc\(var\(--chrome-bottom/);
+  const main = read('../js/main.js');
+  assert.match(main, /setProperty\('--chrome-bottom'/);
+});

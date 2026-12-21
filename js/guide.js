@@ -595,8 +595,18 @@ export const categories = () => [...new Set(HOWTOS.map((h) => h.category))];
  */
 export const WHATS_NEW = {
   title: "What's new",
-  version: '1.21.0',
+  version: '1.22.0',
   body: [
+    ['Moving at means now',
+      'Setting an object\u2019s position or speed in its panel used to wait for the next reset, '
+      + 'so a speed set to zero sat under an object still moving at its old one. It changes '
+      + 'the object at once now, and is where it starts next time too.'],
+    ['Delete an object you added',
+      'Select it and a red bin appears at the top of the screen. The object the bench is about '
+      + 'is never offered.'],
+    ['Panels and messages stay off the timeline',
+      'They used to come up over Play and Reset. Both now sit above the timeline and any graph '
+      + 'you are keeping on screen.'],
     ['Pan, zoom and home, always on screen',
       'In Interactive they are buttons down the right-hand side now, not only gestures nobody '
       + 'can see. Pan claims every drag while it is on, home fits the bench and holds it, and '

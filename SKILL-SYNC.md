@@ -1,6 +1,6 @@
 # PhysicsBench: skill sync
 
-Skill revision: r10
+Skill revision: r11
 
 Which revision of the `detronics-app` skill this app is in step with. To bring it up to date later:
 read this number, take every entry above it in the skill's `CHANGELOG.md`, run each entry's Detect
@@ -11,10 +11,15 @@ than a recipient of them.
 
 ## Adopted
 
-- **r16** · Interactive: the view is operable by sight — 2026-12-21 *(v1.21.0; built here. The
-  revision line still waits on r11–r13 and r15, which have not been checked against this app)*
-- **r14** · Settings and How to sit together after the rule — 2026-12-15 *(v1.20.1; adopted ahead
-  of r11–r13, which are still to check: the revision line above stays at r10 until they are)*
+- **r16** · Interactive: the view is operable by sight — 2026-12-21 *(v1.21.0–1.22.0; built here)*
+- **r14** · Settings and How to sit together after the rule — 2026-12-15 *(v1.20.1)*
+- **r13** · the key goes under the graph, never on it — 2026-12-21 *(already true: the plot carries
+  only axis numbers and axis names in their own bands; the key sits under the graph)*
+- **r11** · each detail level has one job — 2026-12-21 *(already true in substance: Simple shows the
+  inputs and the formula, Advanced the energy books and the settings worth changing, Expert the
+  model's internals and the recording trade — audited by the level test since r5. The entry was
+  written for record-keeping apps; nothing here maps to its "templates in Settings")*
+
 - **r10** · mobile-first as a standing standard — 2026-11-05 *(both of its unusual items came out
   of this app: the on-screen keyboard read as a rotation, and a panel rebuilt mid-typing)*
 - **r9** · the feature menu, `STORY.md`, revision tracking — 2026-11-05
@@ -27,8 +32,18 @@ than a recipient of them.
 - **r2** · levels, the accordion, the chrome links, the self-teaching shell — 2026-09-20
 - **r1** · the baseline — from the first commit
 
+## Outstanding
+
+- **r12** · security baseline — *not yet adopted.* Checked 2026-12-21 with the skill's own
+  `security.test.js`: 3 of 6 fail. No Content-Security-Policy in `index.html`; `el()` in
+  `js/ui/dom.js` still has the `html:` attribute that writes `innerHTML`, so markup can be built
+  from strings; and `el()` does not refuse `javascript:` links or add `rel` to new tabs. Also no
+  `SECURITY.md` and no test workflow. This is what holds the revision line at r11.
+
 ## Skipped, and why
 
+- **r15** · `levelbar`, not `modebar` — the clash is with Plotly's own chart menu, and this app
+  draws its graphs itself with no Plotly anywhere. Nothing to collide with; renaming would be churn.
 - **E-series snapping** (r1) — electronics only. There are no preferred values in mechanics.
 - **Decision reports** (`references/decision-tools.md`) — this app teaches a subject rather than
   helping somebody choose between options. Its graphs answer "what is happening?", not "which should

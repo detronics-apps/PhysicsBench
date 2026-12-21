@@ -902,9 +902,9 @@ function objectEditor(ctx, selected) {
     }),
     el('div', {
       class: 'field__hint',
-      text: 'Starting position and velocity apply while the clock is at zero. Once '
-        + 'it is running they are no longer a description of anything on screen, so '
-        + 'they wait for the next reset — everything else takes effect immediately.',
+      text: 'These take effect at once — move a slider and the object goes there, or goes '
+        + 'that fast, from now. They are also where it starts next time, so Reset puts it '
+        + 'back exactly here.',
     }),
   ];
 }
