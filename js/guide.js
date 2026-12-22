@@ -686,8 +686,14 @@ export const categories = () => [...new Set(HOWTOS.map((h) => h.category))];
  */
 export const WHATS_NEW = {
   title: "What's new",
-  version: '1.29.0',
+  version: '1.30.0',
   body: [
+    ['The planet is the right shape at every zoom',
+      'Zoom out from the object to the whole Earth and its surface is the true curve all the way, '
+      + 'wherever the view is centred, with the object sitting on top of it.'],
+    ['Room to see the ball grow',
+      'While the planet grows, a third of the view stays above the object, so there is always sky '
+      + 'and grid to measure it against. On step 3 the height and the sag flash as they arrive.'],
     ['An objective on step 2',
       'Full screen, step 2 says what to do at the top right: make both masses heavier until they '
       + 'start to move towards each other. It ticks when gravity does it.'],

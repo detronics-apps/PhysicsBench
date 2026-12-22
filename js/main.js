@@ -60,7 +60,7 @@ import {
 import { createRecorder, record, frameAt, endTime, trailAt } from './recorder.js';
 
 import {
-  renderScene, sceneLegend, sceneCamera, autoView, boxView, VIEW_W,
+  renderScene, sceneLegend, sceneCamera, autoView, boxView, manualBox, VIEW_W,
   horizonFacts, horizonText, formatBig, mediaLineY,
 } from './ui/scene-svg.js';
 import { renderGraph } from './ui/graph-svg.js';
@@ -80,7 +80,7 @@ import { cannonName } from './ui/bench.js';
 
 /** Bumped on every release. Read it before debugging anything: a stale cache
  *  serving yesterday's build has cost more time here than any actual bug. */
-export const APP_VERSION = '1.29.0';
+export const APP_VERSION = '1.30.0';
 
 const dom = {};
 let sim = { scenario: null, world: null, recorder: createRecorder(), key: '' };
@@ -1030,9 +1030,16 @@ function growthView(frame) {
   const wanted = Math.min(cap, Math.max(base.span, frame.radius * 3));
   const home = frame.u > 0.75 ? easeInOut((frame.u - 0.75) / 0.25) : 0;
   const span = Math.exp(Math.log(wanted) + (Math.log(base.span) - Math.log(wanted)) * home);
-  // The object high in the frame, so what is under it has room to show.
+  /*
+   * The object high in the frame, so what is under it has room to show — but
+   * with a third of the view still above it, so there is always sky and a
+   * grid square or two to measure the ball against. Measured in the view's
+   * own height: a wide desktop view is far shorter than it is wide, and an
+   * offset in widths put the object off the top of it.
+   */
   const pulled = (span - base.span) / Math.max(1e-9, cap - base.span);
-  const cy = base.cy + ((object?.pos.y ?? base.cy) - span * 0.3 - base.cy) * Math.min(1, pulled * 4);
+  const tall = manualBox({ cx: 0, cy: 0, span }).maxY * 2;
+  const cy = base.cy + ((object?.pos.y ?? base.cy) - tall * 0.18 - base.cy) * Math.min(1, pulled * 4);
   return { ...state.view, camera: { mode: 'manual', cx: base.cx, cy, span } };
 }
 
@@ -2929,6 +2936,8 @@ function paint(force = false) {
     ...edgeLabels(),
     openGround: () => openPanelSheet('ground'),
     openAir: () => openPanelSheet('sky'),
+    // While it grows the sag is a preview; it is new on the step it belongs to.
+    growing: !!growth,
   } : {});
   /*
    * A drawing sized to its contents must never be magnified to fill the panel.
@@ -2952,7 +2961,9 @@ function paint(force = false) {
    */
   if (interactive()) {
     const up = state.selectedId ? elevation(ctx.world, state.selectedId) : null;
-    showHeight(dom.stageUI, up === null ? null : { value: Math.max(0, up), editable: isOnGround() });
+    showHeight(dom.stageUI, up === null ? null : {
+      value: Math.max(0, up), editable: isOnGround(), world: !!sim.scenario?.features?.has('planet'),
+    }, !!growth);
   }
 
   /*

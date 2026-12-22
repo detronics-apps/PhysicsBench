@@ -617,18 +617,30 @@ export function setSheet(target) { openSheet = target; }
 let firstSeen = null;
 const FLASH_MS = 1800;
 
-function markNew(nodes) {
+function markNew(nodes, { hold = false } = {}) {
   const now = performance.now();
   const arriving = !firstSeen;
   if (arriving) firstSeen = new Map();
   for (const node of nodes) {
-    const key = node.dataset.field;
+    const key = node.dataset.flash || node.dataset.field;
     if (!key) continue;
+    // Held: on screen, but not yet where it belongs, so not counted as seen.
+    if (hold && !firstSeen.has(key)) continue;
     if (!firstSeen.has(key)) firstSeen.set(key, arriving ? -Infinity : now);
     const age = now - firstSeen.get(key);
     const fresh = age < FLASH_MS;
-    node.classList.toggle('is-new', fresh);
-    node.style.animationDelay = fresh ? `-${Math.round(age)}ms` : '';
+    /*
+     * The delay only when the flash starts on this node. A node kept between
+     * frames is already running it, and moving the delay every frame would
+     * run it at double speed.
+     */
+    if (fresh && !node.classList.contains('is-new')) {
+      node.classList.add('is-new');
+      node.style.animationDelay = `-${Math.round(age)}ms`;
+    } else if (!fresh && node.classList.contains('is-new')) {
+      node.classList.remove('is-new');
+      node.style.animationDelay = '';
+    }
   }
 }
 
@@ -715,11 +727,14 @@ document.addEventListener('pointerdown', (event) => {
  * @param {Node} host
  * @param {{value:number, editable:boolean}|null} reading
  */
-export function showHeight(host, reading) {
+export function showHeight(host, reading, growing = false) {
   const box = host?.querySelector('.readout-height');
   if (!box) return;
   if (!reading || !Number.isFinite(reading.value)) { box.hidden = true; return; }
   box.hidden = false;
+  // A height above a world is new on the step the world arrives.
+  box.dataset.flash = reading.world ? 'height:world' : 'height:free';
+  markNew([box], { hold: growing });
   const input = box.querySelector('input');
   input.readOnly = !reading.editable;
   box.classList.toggle('is-reading', !reading.editable);
@@ -791,6 +806,7 @@ export function renderEdgeWords(host, spec) {
   }
   box.facts = h;
   paintSag(box);
+  markNew([box.querySelector('.edge-sag__chip')], { hold: spec.growing });
 }
 
 function paintSag(box) {

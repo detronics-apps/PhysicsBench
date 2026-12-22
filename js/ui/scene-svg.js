@@ -512,35 +512,73 @@ function drawPlanet(cam, planet, tint = null) {
     return group;
   }
 
-  // Too big to draw as a circle: draw the piece of its surface we can see.
+  /*
+   * Too big to draw as a circle: draw the piece of it we can see, exactly.
+   *
+   * Sampled across the view from the planet's own centre, not from the middle
+   * of the view. A curve drawn as if the top of the planet were wherever the
+   * view happens to be centred put the highest point under the pointer after
+   * a wheel zoom, and the object, which sits on the real top, appeared to
+   * float. The sag at each sample is dx² / (R + √(R² − dx²)), which is
+   * R − √(R² − dx²) rearranged so it stays accurate when it is a millionth of
+   * a metre on a radius of six thousand kilometres. Both edges are sampled, so
+   * a planet bigger than the view but with its far side on screen is still the
+   * right shape, and the exact limb is added wherever it is in view.
+   */
   const span = box.maxX - box.minX;
   const sag = horizonSag(planet.radius, span);
-  const surfaceY = planet.pos.y + planet.radius;          // the top of the sphere
-  const rawLeft = toScreen(cam, { x: box.minX, y: surfaceY - sag });
-  const rawTop = toScreen(cam, { x: (box.minX + box.maxX) / 2, y: surfaceY });
-  // Entirely out of shot in either direction: there is nothing to draw, and
-  // drawing it anyway puts a line thousands of pixels outside the viewBox.
-  if (rawTop.y < -VIEW_H || rawLeft.y > VIEW_H * 2) return group;
+  const R = planet.radius;
+  const xs = [];
+  const N = 160;
+  for (let i = 0; i <= N; i += 1) xs.push(box.minX + (span * i) / N);
+  for (const limb of [planet.pos.x - R, planet.pos.x + R]) {
+    if (limb > box.minX && limb < box.maxX) xs.push(limb);
+  }
+  xs.sort((p, q) => p - q);
+  const top = [];
+  const bottom = [];
+  for (const x of xs) {
+    const dx = x - planet.pos.x;
+    if (Math.abs(dx) > R) continue;
+    const half = Math.sqrt(Math.max(0, R * R - dx * dx));
+    const down = (dx * dx) / (R + half);
+    const t = toScreen(cam, { x, y: planet.pos.y + R - down });
+    const u = toScreen(cam, { x, y: planet.pos.y - half });
+    top.push([r(t.x), r(clampY(t.y))]);
+    bottom.push([r(u.x), r(clampY(u.y))]);
+  }
+  // Entirely out of shot: nothing to draw, and nothing to write about it.
+  if (top.length < 2 || top.every(([, y]) => y >= VIEW_H) || bottom.every(([, y]) => y <= 0)) return group;
 
-  const left = { x: 0, y: clampY(rawLeft.y) };
-  const right = { x: VIEW_W, y: clampY(rawLeft.y) };
-  const top = { x: VIEW_W / 2, y: clampY(rawTop.y) };
-  const sagPx = Math.max(0, left.y - top.y);
-
-  const path = sagPx < 0.4
-    // The curvature has fallen below half a pixel. It is still there; it is
-    // simply no longer drawable, which is exactly why the ground looks flat.
-    ? `M ${r(left.x)} ${r(top.y)} L ${r(right.x)} ${r(top.y)}`
-    : `M ${r(left.x)} ${r(left.y)} Q ${r(top.x)} ${r(top.y - sagPx)} ${r(right.x)} ${r(right.y)}`;
-
+  const line = (pts) => pts.map(([x, y], i) => `${i ? 'L' : 'M'} ${x} ${y}`).join(' ');
+  const back = bottom.slice().reverse().map(([x, y]) => `L ${x} ${y}`).join(' ');
   group.appendChild(svg('path', {
-    d: `${path} L ${r(right.x)} ${VIEW_H} L ${r(left.x)} ${VIEW_H} Z`,
+    d: `${line(top)} ${back} Z`,
     fill: ink, 'fill-opacity': 0.22,
   }));
-  group.appendChild(svg('path', {
-    class: 'scene__planet-edge',
-    d: path, fill: 'none', stroke: ink, 'stroke-width': 2.5,
-  }));
+  /*
+   * The outline only where it is on screen. A sample off the top or bottom is
+   * pinned to that edge for the fill, and stroking those would rule a line
+   * along the edge of the picture.
+   */
+  const onScreen = ([, y]) => y > 0 && y < VIEW_H;
+  const visible = (pts) => {
+    const runs = [];
+    let run = [];
+    pts.forEach((pt, i) => {
+      if (onScreen(pt) || onScreen(pts[i - 1] || pt) || onScreen(pts[i + 1] || pt)) run.push(pt);
+      else if (run.length) { runs.push(run); run = []; }
+    });
+    if (run.length) runs.push(run);
+    return runs.filter((x) => x.length > 1).map(line).join(' ');
+  };
+  for (const d of [visible(top), visible(bottom)]) {
+    if (!d) continue;
+    group.appendChild(svg('path', {
+      class: 'scene__planet-edge',
+      d, fill: 'none', stroke: ink, 'stroke-width': 2.5, 'stroke-linejoin': 'round',
+    }));
+  }
   /*
    * The sag, short: the planet's name and the one number that changes as you
    * zoom. Interactive shows it as a chip that explains itself when tapped; this
@@ -572,7 +610,7 @@ export const horizonFacts = () => horizon;
 export const horizonText = (h) => `${h.label} · sag ${h.sag < 1e-9 ? 'too small to measure' : formatBig(h.sag)}`;
 
 export const formatBig = (metres) => {
-  if (metres >= 1e6) return `${(metres / 1e6).toPrecision(3)} thousand km`;
+  if (metres >= 1e6) return `${Math.round(metres / 1000).toLocaleString('en-GB')} km`;
   if (metres >= 1000) return `${(metres / 1000).toPrecision(3)} km`;
   if (metres >= 0.1) return `${metres.toPrecision(3)} m`;
   if (metres >= 1e-3) return `${(metres * 1e3).toPrecision(3)} mm`;

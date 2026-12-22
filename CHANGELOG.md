@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.30.0
+
+### The planet is the right shape at every zoom
+
+A planet too big to fit on screen as a circle was drawn as a parabola whose highest point was the
+middle of the view. A wheel zoom moves the view towards the pointer, so the drawn top drifted away
+from the real one and the object — sitting on the real top — appeared to lift off the ground once
+the grid passed about 100 km. At larger zooms the parabola was badly wrong, and it jumped to the
+true circle the moment the whole planet fitted.
+
+The surface is now sampled across the view from the planet's own centre, top and far edge both,
+with the exact limb added where it is on screen and the sag at each point computed as
+dx² / (R + √(R² − dx²)) so it stays accurate at a millionth of a metre. The outline is stroked
+only where it is on screen. From the first grid square to the whole Earth it is one continuous
+picture. Thousands of kilometres read "6,371 km" rather than "6.37 thousand km".
+
+### Room to see the ball grow
+
+The growth framing measured "high in the frame" in view widths, which on a wide desktop view put
+the object at or past the top edge. It now keeps the object about a third of the view's height
+from the top, so there is sky and at least a grid square above it throughout.
+
+### The height and the sag flash on step 3
+
+They were already on screen during the growth, so by step 3 they no longer counted as new. Things
+that appear during the growth are held back from the flash until the step they belong to, and the
+height counts as new once it is a height above a world.
+
 ## 1.29.0
 
 ### An objective on step 2
