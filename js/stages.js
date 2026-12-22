@@ -42,7 +42,6 @@ import { describeWorld, uniformFieldValid, everydayComparison } from './gravitat
 import { isRealWall, wall as makeWall, MAX_WALLS } from './segments.js';
 import { facing } from './orient.js';
 import { fmtFixed, fmtTonnes } from './format.js';
-import { G } from './constants.js';
 
 /** How many objects one scene may hold, cannon shots included. */
 export const MAX_OBJECTS = 10;
@@ -115,15 +114,23 @@ export const STAGES = [
      * what is doing it. The closing speed alone could be a push; the pull
      * alone could be on a paused bench. Together they can only be the masses.
      */
-    done: ({ main, other }) => {
-      if (!main || !other) return false;
+    /*
+     * Drawn together by gravity alone: no push and no starting speed, and
+     * they are closing on each other, or have touched. Closing, not both
+     * moving — a ball and a planet meet with the planet barely stirring.
+     */
+    done: ({ main, other, params: p, hit }) => {
+      if (!main || !other || !p) return false;
+      if ((p.v0 ?? 0) > 0 || ((p.pushForce ?? 0) > 0 && (p.pushSeconds ?? 0) > 0)) return false;
+      if (hit) return true;
       const dx = other.pos.x - main.pos.x;
       const dy = other.pos.y - main.pos.y;
       const gap = Math.hypot(dx, dy) || 1;
       const closing = (((main.vel?.x ?? 0) - (other.vel?.x ?? 0)) * dx
         + ((main.vel?.y ?? 0) - (other.vel?.y ?? 0)) * dy) / gap;
-      const pull = (G * ((main.mass ?? 0) + (other.mass ?? 0))) / (gap * gap);
-      return closing > 0.1 && pull > 0.01;
+      // Gravity is the only thing that can close the gap here, so any closing
+      // is it — a light ball and a heavy one approach at well under 1 cm/s.
+      return closing > 0.001;
     },
     goal: 'Get both masses to move, without pushing.',
     goalHint: 'F = G · m₁ · m₂ / r²',
@@ -545,7 +552,7 @@ function bodyFor(spec, p, f, { space, surfaceRest, hasGround }) {
     id: spec.id,
     kind: rolling ? 'ball' : 'box',
     shapeId: shape.id,
-    label: `${fmtFixed(object.mass, object.mass < 10 ? 2 : 0)} kg`,
+    label: fmtTonnes(object.mass),
     mass: object.mass,
     radius: object.support,
     width: object.size,

@@ -26,7 +26,7 @@
  * with any menu the reader had open.
  */
 
-import { el, svg, clear } from './dom.js';
+import { el, svg } from './dom.js';
 
 /*
  * The icons on the drawing, drawn rather than typed.
@@ -670,8 +670,23 @@ function markNew(nodes, { hold = false } = {}) {
   }
 }
 
+/*
+ * A rebuild can set off another: moving a focused box blurs it, the blur
+ * commits what was typed, and the commit renders. Run that one after this one
+ * instead of inside it, where it pulled nodes out from under this one.
+ */
+let building = false;
+let queued = null;
+
 export function renderStageUI(host, spec) {
   if (!host) return;
+  if (building) { queued = [host, spec]; return; }
+  building = true;
+  try { rebuildStageUI(host, spec); } finally { building = false; }
+  if (queued) { const [h, s] = queued; queued = null; renderStageUI(h, s); }
+}
+
+function rebuildStageUI(host, spec) {
 
   /*
    * "Typing" means a field, not merely focus inside the panel.
@@ -685,8 +700,9 @@ export function renderStageUI(host, spec) {
   const active = document.activeElement;
   const isField = !!active && (active.tagName === 'INPUT' || active.tagName === 'SELECT'
     || active.tagName === 'TEXTAREA' || active.isContentEditable);
+  // Left where it is, not lifted out and put back: moving a focused box
+  // blurs it, and a blur commits a number that is half typed.
   const keep = isField && existing?.contains(active) ? existing : null;
-  if (keep) keep.remove();
 
   /*
    * The height readout is a field too, and the same rule holds: a render while
@@ -698,10 +714,12 @@ export function renderStageUI(host, spec) {
 
   const edges = [...host.querySelectorAll('.edge-word, .edge-sag')];
   for (const node of edges) node.remove();
-  clear(host);
-  for (const node of stageFurniture(spec)) host.appendChild(node);
-  for (const node of edges) host.appendChild(node);
-  host.appendChild(satellites(spec.actions));
+  for (const child of [...host.childNodes]) if (child !== keep) child.remove();
+  // Everything new goes in under the panel being typed in, which stays on top.
+  const put = (node) => (keep ? host.insertBefore(node, keep) : host.appendChild(node));
+  for (const node of stageFurniture(spec)) put(node);
+  for (const node of edges) put(node);
+  put(satellites(spec.actions));
   // The delete button is excluded: it comes and goes with every selection.
   markNew(host.querySelectorAll('.stage-ui__cluster:not(.stage-ui__cluster--tc) > .corner__btn, '
     + '.stage-ui__cluster:not(.stage-ui__cluster--tc) > .corner > .corner__btn, .stage-ui__view > .corner__btn, .objective'));
@@ -716,7 +734,6 @@ export function renderStageUI(host, spec) {
      */
     const title = keep.querySelector('.sheet__title');
     if (title && spec.sheet?.title) title.textContent = spec.sheet.title;
-    host.appendChild(keep);
     return;
   }
   if (openSheet && spec.sheet) {

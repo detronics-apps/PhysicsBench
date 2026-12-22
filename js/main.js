@@ -987,7 +987,7 @@ function growthWorld(u) {
           id: 'main',
           kind: object.shape.circle ? 'ball' : 'box',
           shapeId: object.shape.id,
-          label: `${fmtFixed(object.mass, object.mass < 10 ? 2 : 0)} kg`,
+          label: fmtTonnes(object.mass),
           mass: object.mass,
           radius: object.support,
           width: object.size,
@@ -1029,40 +1029,66 @@ function growthWorld(u) {
 }
 
 /**
- * The camera while the planet grows: it pulls back with the ball, then comes
- * home.
+ * The camera while the planet grows, in three moves that each follow from the
+ * last, so nothing ever leaves the screen and nothing appears from off it.
  *
- * Held still, the ball filled the screen within a frame and the growth was
- * over before it could be seen. So the view widens to keep the ball in sight —
- * three radii across — up to sixty times the starting width, by which point
- * the ball is far wider than the screen and reads as a curved horizon. Over
- * the last quarter it eases back to where it started, so step 3 opens on the
- * object at the size it always was. Interpolated in log space, because the
- * zoom spans orders of magnitude and a linear blend would snap at one end.
+ * 1. The swing: it eases from where step 2 was to a view holding both the
+ *    object and the second mass parked underneath it.
+ * 2. The growth: from there it pulls back to keep the ball in sight, three
+ *    radii across, up to sixty times wider — by then the ball is far wider
+ *    than the screen and reads as a horizon flattening out.
+ * 3. Home: over the last quarter it comes back in to the object at its own
+ *    scale, the surface near the bottom, which is where step 3 opens.
+ *
+ * Zoom is interpolated in log space: it spans orders of magnitude, and a
+ * linear blend would snap at one end.
  */
 function growthView(frame) {
   const base = growth?.base;
-  if (!base || frame.sliding) return state.view;
+  const meet = growth?.meet;
+  if (!base || !meet) return state.view;
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const logLerp = (a, b, k) => Math.exp(lerp(Math.log(a), Math.log(b), k));
+  const view = (cx, cy, span) => ({ ...state.view, camera: { mode: 'manual', cx, cy, span } });
+
+  if (frame.sliding) {
+    const k = easeInOut(frame.u / GROWTH.slide);
+    return view(lerp(base.cx, meet.cx, k), lerp(base.cy, meet.cy, k), logLerp(base.span, meet.span, k));
+  }
+
   const object = findBody(frame.world, 'main');
-  const cap = base.span * 60;
-  const wanted = Math.min(cap, Math.max(base.span, frame.radius * 3));
+  const cap = meet.span * 60;
+  const wanted = Math.min(cap, Math.max(meet.span, frame.radius * 3));
   const home = frame.u > 0.75 ? easeInOut((frame.u - 0.75) / 0.25) : 0;
-  const end = growth.home || base;
-  const span = Math.exp(Math.log(wanted) + (Math.log(end.span) - Math.log(wanted)) * home);
+  const end = growth.home || meet;
+  const span = logLerp(wanted, end.span, home);
   /*
-   * The object high in the frame, so what is under it has room to show — but
-   * with a third of the view still above it, so there is always sky and a
-   * grid square or two to measure the ball against. Measured in the view's
-   * own height: a wide desktop view is far shorter than it is wide, and an
-   * offset in widths put the object off the top of it.
+   * The object high in the frame, so what is under it has room to show, with
+   * sky still above it. Measured in the view's own height: a wide desktop view
+   * is far shorter than it is wide.
    */
-  const pulled = (span - base.span) / Math.max(1e-9, cap - base.span);
+  const pulled = (wanted - meet.span) / Math.max(1e-9, cap - meet.span);
   const tall = manualBox({ cx: 0, cy: 0, span }).maxY * 2;
-  const rising = base.cy + ((object?.pos.y ?? base.cy) - tall * 0.18 - base.cy) * Math.min(1, pulled * 4);
-  // Over the last quarter, settle on the view step 3 opens with.
-  const cy = rising + (end.cy - rising) * home;
-  const cx = base.cx + (end.cx - base.cx) * home;
-  return { ...state.view, camera: { mode: 'manual', cx, cy, span } };
+  const high = (object?.pos.y ?? meet.cy) - tall * 0.18;
+  const rising = lerp(meet.cy, high, Math.min(1, pulled * 4));
+  return view(lerp(meet.cx, end.cx, home), lerp(rising, end.cy, home), span);
+}
+
+/*
+ * The view at the end of the swing: the object and the second mass, now
+ * underneath it, both in frame with a margin, never tighter than step 2 was.
+ */
+function meetView(frame, base) {
+  const object = findBody(frame.world, 'main');
+  const other = findBody(frame.world, 'other');
+  if (!object || !other) return base;
+  const top = object.pos.y + (object.kind === 'ball' ? object.radius : object.height / 2);
+  const bottom = other.pos.y - other.radius;
+  const halfW = Math.max(other.radius, object.radius || object.width / 2 || 0.5);
+  const aspect = (manualBox(base).maxY - base.cy) * 2 / base.span;
+  const tall = (top - bottom) * 1.3;
+  const span = Math.max(base.span, tall / aspect, halfW * 2 * 1.3);
+  return { cx: object.pos.x, cy: (top + bottom) / 2, span };
 }
 
 /** What to say about it while it happens. */
@@ -1134,6 +1160,7 @@ function growPlanet() {
   growth = { started: performance.now() + settle, frame: growthWorld(0) };
   // Where the camera starts, and where it settles: step 3's opening view.
   growth.base = boxView(sceneCamera(growth.frame.world, 'main', state.view).world);
+  growth.meet = meetView(growthWorld(GROWTH.slide), growth.base);
   growth.home = startView(growthWorld(1).world);
   render();
 
@@ -2302,10 +2329,18 @@ function placeBody(id, { x, y }) {
    */
   const body = sim.world?.bodies?.find((b) => b.id === id);
   const lift = onGround && body ? supportOf(body) : 0;
+  /*
+   * On the planet with no floor drawn — step 3 — the main object is placed by
+   * its drop height too, above a surface at y = 0. Writing y0 there was
+   * ignored by the rebuild, and the object snapped back to the old height.
+   */
+  const overPlanet = !onGround && id === 'main' && !!body
+    && sim.world.bodies.some((b) => b.kind === 'planet');
   update((draft) => {
     if (id === 'main') {
       draft.bench.x0 = round(x);
       if (onGround) draft.bench.dropHeight = round(Math.max(0, y - lift));
+      else if (overPlanet) draft.bench.dropHeight = round(Math.max(0, y - supportOf(body)));
       else draft.bench.y0 = round(y);
       return;
     }
@@ -2432,33 +2467,11 @@ function surfaceView(world) {
   return { cx: body.pos.x, cy: surface + tall * 0.4, span: tall * (fit.span / (half * 2)) };
 }
 
-/**
- * Step 3's opening view, and Reset's on it: the planet, curving across the
- * bottom of the screen, with the object on top.
- *
- * Home frames the object, and at the object's scale a planet is a flat line —
- * nothing on screen says there is a world under it. Wide enough that the sag
- * across the view is about six per cent of its width, the curve is plain on a
- * phone and on a desktop; the top of the planet sits a fifth of the way up,
- * and the view grows if the object is too high to fit above it.
- */
-function planetView(world) {
-  const fit = autoView(world, 'main');
-  const planet = world?.bodies.find((b) => b.kind === 'planet');
-  const body = world && findBody(world, 'main');
-  if (!planet || !body || !(planet.radius > 0)) return fit;
-  const support = body.kind === 'ball' ? body.radius : body.height / 2;
-  const aspect = ((manualBox(fit).maxY - fit.cy) * 2) / fit.span;
-  const top = planet.pos.y + planet.radius;
-  const tall = Math.max(fit.span, 0.48 * planet.radius) * aspect;
-  const needed = Math.max(tall, (body.pos.y + support - top) / 0.55);
-  return { cx: body.pos.x, cy: top + needed * 0.3, span: needed / aspect };
-}
-
 /** Where Reset and a newly arrived step put the camera. */
 function startView(world) {
-  if (world?.ground) return surfaceView(world);
-  if (world?.bodies.some((b) => b.kind === 'planet')) return planetView(world);
+  // On a planet as on a floor: the object, with the surface under it near the
+  // bottom of the screen — at the object's scale, where a planet is flat.
+  if (world?.ground || world?.bodies.some((b) => b.kind === 'planet')) return surfaceView(world);
   return autoView(world, 'main');
 }
 

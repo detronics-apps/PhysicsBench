@@ -310,15 +310,18 @@ export function massField(label, kg, onChange, {
     'data-field': key,
     'aria-label': `${label}, in the unit chosen beside it`,
   });
+  /*
+   * Picking a unit says what the number in the box is in: 100 with "thousand t"
+   * is 100,000 t. The unit picked is kept for the box; a number typed on its
+   * own re-picks a readable one.
+   */
   const units = select(MASS_UNITS.map((u) => ({ value: u.id, label: u.label })), unit, (id) => {
-    // The same mass, said in the other unit: nothing changes but the words.
-    const typed = parseMass(input.value, unit);
     unit = id;
     massUnitChosen.set(key, id);
-    input.value = showMass(typed ?? kg, unit);
+    commit(true);
   }, { 'data-field': `${key}:unit`, 'aria-label': `${label} unit`, class: 'select mass-field__unit' });
 
-  const commit = () => {
+  function commit(keepUnit = false) {
     const typed = parseMass(input.value, unit);
     if (typed === null || !Number.isFinite(typed)) {
       input.classList.add('input--invalid');
@@ -326,16 +329,18 @@ export function massField(label, kg, onChange, {
     }
     input.classList.remove('input--invalid');
     const clamped = Math.min(max, Math.max(min, typed));
-    massUnitChosen.delete(key);
-    unit = pickMassUnit(clamped);
-    units.value = unit;
+    if (!keepUnit || clamped !== typed) {
+      massUnitChosen.delete(key);
+      unit = pickMassUnit(clamped);
+      units.value = unit;
+    }
     input.value = showMass(clamped, unit);
     if (clamped !== kg) onChange(clamped);
-  };
+  }
   input.addEventListener('input', () => {
     input.classList.toggle('input--invalid', parseMass(input.value, unit) === null);
   });
-  input.addEventListener('change', commit);
+  input.addEventListener('change', () => commit());
   input.addEventListener('keydown', (event) => { if (event.key === 'Enter') commit(); });
 
   return field(label, el('div', { class: 'mass-field' }, [input, units]), { info, hint });

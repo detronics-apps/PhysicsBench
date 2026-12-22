@@ -1311,16 +1311,20 @@ test('the ground is drawn in its material only once materials are on offer', asy
   assert.equal(build('fluid', { ...P, surfaceFluidId: 'honey' }).world.env.surfaceFluid.id, 'honey');
 });
 
-test('step 2 is done when gravity visibly closes the gap, not by a push', () => {
+test('step 2 is done when gravity closes the gap or they touch, not by a push', () => {
   const done = stageById('two-masses').done;
-  const at = (mass, otherMass, vx) => ({
-    main: { pos: { x: 0, y: 0 }, vel: { x: vx, y: 0 }, mass },
-    other: { pos: { x: 10, y: 0 }, vel: { x: 0, y: 0 }, mass: otherMass },
+  const still = { v0: 0, pushForce: 0, pushSeconds: 0 };
+  const at = (vx, params = still, hit = false) => ({
+    main: { pos: { x: 0, y: 0 }, vel: { x: vx, y: 0 } },
+    other: { pos: { x: 10, y: 0 }, vel: { x: 0, y: 0 } },
+    params, hit,
   });
-  assert.equal(done(at(1, 1e6, 0.5)), false, 'pushed together, but the pull is far too weak to be it');
-  assert.equal(done(at(1, 1e13, 0)), false, 'heavy enough, but not moving yet');
-  assert.equal(done(at(1, 1e13, 0.2)), true);
-  assert.equal(done(at(1, 1e13, -0.2)), false, 'moving apart is not it');
+  assert.equal(done(at(0)), false, 'not moving yet');
+  assert.equal(done(at(0.01)), true, 'closing slowly still counts; the big one need not move');
+  assert.equal(done(at(-0.2)), false, 'moving apart is not it');
+  assert.equal(done(at(0, still, true)), true, 'they touched');
+  assert.equal(done(at(0.5, { ...still, v0: 1 })), false, 'a starting speed is not gravity');
+  assert.equal(done(at(0.5, { ...still, pushForce: 5, pushSeconds: 1 })), false, 'nor is a push');
 });
 
 test('step 3 is done by a bounce past a metre, not by the drop itself', () => {

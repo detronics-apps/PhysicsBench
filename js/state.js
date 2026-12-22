@@ -609,7 +609,8 @@ export function migrate(incoming) {
       planetMass: mass(b.planetMass, d.planetMass),
       planetRadius: clamp(b.planetRadius, 1, 1e12, d.planetRadius),
 
-      dropHeight: clamp(b.dropHeight, 0, 500, d.dropHeight),
+      // Up to a hundred thousand kilometres: dragging it out to orbit is fair.
+      dropHeight: clamp(b.dropHeight, 0, 1e8, d.dropHeight),
       slopeDeg: clamp(b.slopeDeg, -60, 60, d.slopeDeg),
       /*
        * A save from before surfaces had materials carried its friction as two
