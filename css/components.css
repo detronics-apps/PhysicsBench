@@ -2503,7 +2503,9 @@ html[data-layout='interactive'][data-page='bench'] #stage .scene__sag { display:
 .mass-field { display: flex; gap: var(--space-2); }
 .mass-field__number { flex: 1 1 auto; min-width: 0; }
 .mass-field__unit { flex: 0 0 auto; width: auto; }
-.objective__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.objective__head { display: flex; align-items: center; gap: var(--space-1); }
+.objective__head .objective__label { margin-right: auto; }
+.objective__close { font-size: 13px; line-height: 1; }
 .objective__toggle {
   display: inline-flex; align-items: center; justify-content: center;
   width: 28px; height: 28px; margin: -4px -6px -4px 0; padding: 0;
@@ -2513,3 +2515,19 @@ html[data-layout='interactive'][data-page='bench'] #stage .scene__sag { display:
 .objective__toggle svg { width: 18px; height: 18px; }
 .objective__hint { margin-top: var(--space-1); font-weight: 700; font-size: 14px; }
 .objective__hint[hidden] { display: none; }
+
+/* μ for every object material against the chosen floor. */
+.pairs__btn {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; min-height: 40px; padding: 0;
+  color: var(--text-dim); background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--radius); cursor: pointer;
+}
+.pairs__btn[aria-expanded="true"] { color: var(--accent-strong); border-color: var(--accent-strong); }
+.pairs { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: var(--space-2); }
+.pairs th, .pairs td { padding: 3px var(--space-2); text-align: left; border-bottom: 1px solid var(--border); }
+.pairs th { font-size: 12px; font-weight: 700; color: var(--text-dim); }
+.pairs td:not(:first-child), .pairs th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.pairs tr.is-here td { font-weight: 700; }
+.pairs .is-estimated { font-style: italic; color: var(--text-dim); }
+.pairs__note { margin: var(--space-1) 0 0; font-size: 12px; color: var(--text-dim); }

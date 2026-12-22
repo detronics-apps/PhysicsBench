@@ -6,7 +6,7 @@
  * under it — and the mass slider is still exactly where it was.
  */
 
-import { el, gearIcon, icon, select } from './dom.js';
+import { el, gearIcon, icon, select, field } from './dom.js';
 import {
   section, subsection, numberField, massField, sliderField, selectField, toggleField, stat, banner, table,
   buttonRow, button, grouped,
@@ -25,7 +25,7 @@ import { sectionsFor } from '../targets.js';
 import { RATE_ERROR, errorAt, secondsFor, duration } from '../recorder.js';
 import {
   matchSurface, slipAngle, brakingG, rollingFor,
-  SURFACE_MATERIALS, surfaceMaterialById, floorFriction,
+  SURFACE_MATERIALS, surfaceMaterialById, floorFriction, pairFriction,
 } from '../friction.js';
 import { collisionsOn, collisionsForced } from '../stages.js';
 import { buoyantMass } from '../forces.js';
@@ -692,7 +692,6 @@ function surfaceSection(ctx, object) {
       el('dd', { text: `${fmtFixed(Math.abs(weight * Math.sin(rad)), 2)} N` }),
     ]) : null,
     // Water underfoot has no friction to speak of; it has buoyancy instead.
-    f.has('friction') && !liquidUnder && !custom ? frictionPairs(ctx) : null,
     showSliders ? sliderField('Static friction μs', p.muS, (v) => set('muS', v), {
       min: 0, max: 2, step: 0.01, key: 'muS',
       format: (v) => fmtFixed(v, 2),
@@ -792,35 +791,88 @@ function underfootField(ctx, object) {
   }
 
   if (!friction) return kindField;
-  return el('div', { class: 'underfoot' }, [kindField, selectField('Which material', [
+  const which = select([
     ...SURFACE_MATERIALS.map((m) => ({ value: m.id, label: m.label })),
     ...(at('advanced') || p.surfaceMaterial === 'custom' ? [{ value: 'custom', label: 'Custom μ — a value of my own' }] : []),
-  ], p.surfaceMaterial, (v) => setMany({ surfaceMaterial: v }), {
-    key: 'surfaceMaterial',
-    hint: 'Friction belongs to the pair of materials touching, so each object grips this '
-      + 'floor according to what it is made of.',
-  })]);
+  ], p.surfaceMaterial, (v) => setMany({ surfaceMaterial: v }), { 'data-field': 'surfaceMaterial' });
+  const custom = p.surfaceMaterial === 'custom';
+  const table = custom ? null : pairsTable(ctx);
+  if (table) table.hidden = !pairsOpen;
+  const toggle = custom ? null : el('button', {
+    class: 'pairs__btn', type: 'button', 'data-field': 'surfaceMaterial:pairs',
+    title: 'Friction against this floor, for every material',
+    'aria-label': 'Friction against this floor, for every material',
+    'aria-expanded': String(pairsOpen),
+    on: {
+      click: (event) => {
+        pairsOpen = !pairsOpen;
+        table.hidden = !pairsOpen;
+        event.currentTarget.setAttribute('aria-expanded', String(pairsOpen));
+      },
+    },
+  }, tableIcon());
+  return el('div', { class: 'underfoot' }, [
+    kindField,
+    field('Which material', el('div', { class: 'mass-field' }, [which, toggle].filter(Boolean)), {
+      hint: 'Friction belongs to the pair of materials touching, so each object grips this '
+        + 'floor according to what it is made of.',
+    }),
+    table,
+  ].filter(Boolean));
 }
 
+/* Whether the friction table is open, across sidebar rebuilds. */
+let pairsOpen = false;
+
+const tableIcon = () => {
+  const ns = 'http://www.w3.org/2000/svg';
+  const node = document.createElementNS(ns, 'svg');
+  for (const [k, v] of Object.entries({
+    width: '18', height: '18', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+    'stroke-width': '1.9', 'stroke-linecap': 'round', 'aria-hidden': 'true',
+  })) node.setAttribute(k, v);
+  for (const d of ['M4 5h16v14H4z', 'M4 10h16', 'M4 15h16', 'M10 5v14']) {
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', d);
+    node.appendChild(path);
+  }
+  return node;
+};
+
 /**
- * μ for each material on the bench against this floor, one line each.
+ * μ for every object material against the floor that is chosen.
  *
- * A rubber ball and a steel block on one floor grip it differently, and this is
- * where that is said — with "estimated" wherever nobody publishes a figure.
+ * A lookup, not a report on the bench: what a steel block would get on this
+ * floor is worth seeing before there is one. The materials on the bench now
+ * are in bold; a pair nobody publishes a figure for is in italics, estimated.
  */
-function frictionPairs(ctx) {
+function pairsTable(ctx) {
   const p = ctx.params;
-  const ids = [...new Set([p.materialId, ...(p.objects || []).map((o) => o.materialId)].filter(Boolean))];
+  const here = new Set([p.materialId, ...(p.objects || []).map((o) => o.materialId)].filter(Boolean));
   const floor = surfaceMaterialById(p.surfaceMaterial);
-  // Plain sentences, not a figure grid: those wait for Advanced, and this is
-  // the one thing every level needs to see once the floor has a material.
-  return el('div', { class: 'field__hint' }, ids.map((id) => {
-    const mu = floorFriction(p, id);
-    return el('div', {
-      text: `${materialById(id).label} on ${floor.label.toLowerCase()}: μs ${fmtFixed(mu.muS, 2)}, `
-        + `μk ${fmtFixed(mu.muK, 2)}${mu.measured ? '' : ' — estimated, no published figure for this pair'}`,
-    });
-  }));
+  let estimated = false;
+  // Solids only: helium and air are what a balloon is filled with, not
+  // something that rubs on a floor.
+  const rows = MATERIALS.filter((m) => m.density > 10 || here.has(m.id)).map((m) => {
+    const mu = pairFriction(m.id, p.surfaceMaterial);
+    if (!mu.measured) estimated = true;
+    const cell = (v) => el('td', { class: mu.measured ? null : 'is-estimated', text: fmtFixed(v, 2) });
+    return el('tr', { class: here.has(m.id) ? 'is-here' : null }, [
+      el('td', { text: m.label }), cell(mu.muS), cell(mu.muK),
+    ]);
+  });
+  return el('div', { class: 'pairs-wrap', 'data-field': 'surfaceMaterial:table' }, [
+    el('table', { class: 'pairs' }, [
+      el('thead', {}, el('tr', {}, [
+        el('th', { text: `On ${floor.label.toLowerCase()}` }), el('th', { text: 'μs' }), el('th', { text: 'μk' }),
+      ])),
+      el('tbody', {}, rows),
+    ]),
+    el('p', {
+      class: 'pairs__note',
+      text: `Bold: on the bench now.${estimated ? ' Italic: estimated — no published figure for that pair.' : ''}`,
+    }),
+  ]);
 }
 
 /**

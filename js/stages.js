@@ -151,9 +151,11 @@ export const STAGES = [
      * object and decides nothing has been done. Having left the start line
      * cannot un-happen.
      */
-    done: ({ main, params }) => !!main
-      && (main.speed > 1
-        || main.heightAboveGround < Math.max(0, params.dropHeight ?? 0) - 0.5),
+    // The highest it has risen after touching down this run, measured as the
+    // Height box measures it: the clear gap under it.
+    done: ({ bounced }) => (bounced ?? 0) > 1,
+    goal: 'Bounce it higher than 1 m.',
+    goalHint: 'h₂ = e² · h₁',
     hint: 'Choose somewhere for it to be in “The world it is on”, give it some '
       + 'height to fall from, and press Play. Then send it somewhere else and '
       + 'drop it again from exactly the same height.',
@@ -182,8 +184,13 @@ export const STAGES = [
     label: 'Friction',
     short: 'Friction',
     features: ['applied', 'planet', 'ground', 'shape', 'space', 'friction', 'objects'],
-    done: ({ params, main }) => !!main
-      && (main.speed > 0.5 || Math.abs(params.slopeDeg ?? 0) > 1),
+    // Sliding down a tilt, on the ground, with nothing pushing or steering it.
+    done: ({ params, main, forces, gap }) => !!main
+      && Math.abs(params.slopeDeg ?? 0) > 0.5
+      && main.speed > 0.2 && (gap ?? 1) < 0.05
+      && !(forces || []).some((f) => (f.id === 'push' || f.id === 'control') && f.magnitude > 0),
+    goal: 'Make it slide down the slope on its own.',
+    goalHint: 'tan θ = μₛ',
     hint: 'Open “The surface” and give it something slippery to sit on, then '
       + 'something grippy, pushing it along each time. Then tilt the slope, a '
       + 'little at a time, until it gives way on its own.',
@@ -208,9 +215,14 @@ export const STAGES = [
     short: 'Fluids',
     features: ['applied', 'planet', 'ground', 'shape', 'space', 'friction', 'fluid', 'objects'],
     // Either a different fluid, or something moving through the one it has.
-    done: ({ params, main }) => (params.fluidId && params.fluidId !== 'air')
-      || (params.surfaceFluidId && params.surfaceFluidId !== 'solid')
-      || (!!main && main.speed > 1),
+    // Floating: held up by the fluid, and settled there.
+    done: ({ main, forces }) => {
+      const up = (forces || []).find((f) => f.id === 'buoyancy');
+      return !!main && !!up && main.weight > 0
+        && up.magnitude >= 0.98 * main.weight && main.speed < 0.1;
+    },
+    goal: 'Make it float.',
+    goalHint: 'F_b = ρ · V · g',
     hint: 'Change what it is moving through and run the same drop again. Then '
       + 'change it again. When that stops surprising you, go back to “The '
       + 'object” and change its shape without touching its mass.',
@@ -238,9 +250,13 @@ export const STAGES = [
      * is a wall" was true before the reader had done anything and the hint
      * never appeared at all.
      */
-    done: ({ params, forces }) => (params.walls?.length ?? 0) > 1
-      || (params.cannons?.length ?? 0) > 1
-      || !!forces?.find((f) => f.id === 'control' && f.magnitude > 0),
+    // It has hit another object, sent there by the reader — a push, a start
+    // speed or the controls. The scene's own cannon knocking it over is not it.
+    done: ({ hit, params: p }) => !!hit && !!p
+      && ((p.v0 ?? 0) > 0 || ((p.pushForce ?? 0) > 0 && (p.pushSeconds ?? 0) > 0)
+        || (p.control?.mode && p.control.mode !== 'none')),
+    goal: 'Hit another object with it.',
+    goalHint: 'm₁v₁ + m₂v₂ = m₁v₁′ + m₂v₂′',
     hint: 'Arm the wall tool in “Walls and obstacles” and draw something for '
       + 'things to land on, then drop one onto it. Or open “Take the '
       + 'controls”, click the drawing, and drive it yourself.',

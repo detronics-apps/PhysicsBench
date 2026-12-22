@@ -572,7 +572,19 @@ function goToStage(id) {
   const firstVisit = !visited.has(id);
   visited.add(id);
 
+  const fromPush = state.stage === 'push';
   update((draft) => {
+    /*
+     * The first time from step 1 to step 2, the push and the starting speed go
+     * back to nothing: step 2 asks for the two masses to move on their own,
+     * and a push carried over would move them for the reader. Set them again
+     * and they stay.
+     */
+    if (firstVisit && fromPush && id === 'two-masses') {
+      draft.bench.pushForce = 0;
+      draft.bench.pushSeconds = 0;
+      draft.bench.v0 = 0;
+    }
     draft.stage = id;
     /*
      * Picking a step is asking for the bench.
@@ -1790,6 +1802,7 @@ export function render({ controls = true } = {}) {
       controlItems: controlItems(),
       canGrow: !growth && !!sim.scenario?.features?.has('second-mass') && !sim.scenario.features.has('planet'),
       goal: stageGoal(),
+      closeGoal: () => { goalsClosed.add(state.stage); render(); },
       growPlanet,
       openSheet: openSheetAt,
       closeSheet: () => { setSheet(null); render(); },
@@ -3615,9 +3628,12 @@ let lastCheck = 0;
 const goalsMet = new Map();
 const GOAL_TICK_MS = 4000;
 
+/* Objectives put away with their ✕, this session. */
+const goalsClosed = new Set();
+
 function stageGoal() {
   const stage = stageById(state.stage);
-  if (!stage?.goal) return null;
+  if (!stage?.goal || goalsClosed.has(stage.id)) return null;
   const met = goalsMet.get(stage.id);
   if (met !== undefined && performance.now() - met > GOAL_TICK_MS) return null;
   return { text: stage.goal, met: met !== undefined, hint: stage.goalHint || null };
@@ -3648,6 +3664,10 @@ function checkAchievements(force = false) {
     g: sim.scenario?.world?.env?.g ?? 0,
     events: seen.events,
     opened: seen.opened,
+    // How high it has bounced this run, as the Height box measures height.
+    bounced: landing.peak,
+    hit: landing.struck,
+    gap: world ? elevation(world, 'main') : null,
   };
   const found = newlyEarned(snap, state.ui.found);
 
@@ -3695,6 +3715,36 @@ function announceAchievement(id) {
   setTimeout(() => card.remove(), 11000);
 }
 
+/*
+ * Whether the object has touched down in this run, for an objective about
+ * what it does after it lands. A run that starts again — the clock going
+ * backwards — starts not having landed.
+ */
+const landing = { t: 0, down: false, peak: 0 };
+function noteLanding() {
+  if (sim.world.t < landing.t) { landing.down = false; landing.peak = 0; landing.struck = false; }
+  landing.t = sim.world.t;
+  /*
+   * From the contact itself, not from the height: near the ground a falling
+   * object covers several centimetres a frame, so a frame almost never ends
+   * with it touching.
+   */
+  const hit = sim.world.events?.some((e) => (e.type === 'bounce' && e.id === 'main')
+    || (e.type === 'collision' && e.between?.includes('main')));
+  // Struck another object — not the planet it stands on, and not a cannon
+  // shot fired at it, which would meet the objective for the reader.
+  // A shot can be retired in the frame it hits, so it is known by its name too.
+  const notTargets = new Set(sim.world.bodies.filter((b) => b.kind === 'planet' || b.projectile).map((b) => b.id));
+  const target = (id) => id !== 'main' && !notTargets.has(id) && !String(id).startsWith('shot-');
+  if (sim.world.events?.some((e) => e.type === 'collision' && e.between?.includes('main')
+    && e.between.some(target))) landing.struck = true;
+  const gap = elevation(sim.world, 'main');
+  if (hit || (gap !== null && gap < 0.02)) landing.down = true;
+  // The highest it has been since, kept every step: a peak lasts less than
+  // the quarter-second between checks.
+  else if (landing.down && gap !== null) landing.peak = Math.max(landing.peak, gap);
+}
+
 function stepSimulation(seconds) {
   followSelection();
   // The push is re-applied before every step, because it stops after its
@@ -3705,6 +3755,7 @@ function stepSimulation(seconds) {
   sim.world = applyControl(sim.world);
   sim.world = advance(sim.world, seconds);
   if (sim.world.events?.some((e) => e.type === 'burst')) noteMoment('events', 'burst');
+  noteLanding();
   sim.recorder = record(sim.recorder, sim.world, { bodyId: state.selectedId });
 }
 

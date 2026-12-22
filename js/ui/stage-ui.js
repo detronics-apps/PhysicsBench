@@ -439,6 +439,11 @@ export function stageFurniture({ state, actions }) {
             },
           },
         }, icon('bulb')) : null,
+        el('button', {
+          class: 'objective__toggle objective__close', type: 'button', 'data-field': 'objective:close',
+          title: 'Close the objective', 'aria-label': 'Close the objective',
+          on: { click: () => actions.closeGoal?.() },
+        }, '✕'),
       ]),
       el('span', { class: 'objective__text', text: actions.goal.text }),
       actions.goal.hint

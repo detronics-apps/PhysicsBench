@@ -1322,3 +1322,35 @@ test('step 2 is done when gravity visibly closes the gap, not by a push', () => 
   assert.equal(done(at(1, 1e13, 0.2)), true);
   assert.equal(done(at(1, 1e13, -0.2)), false, 'moving apart is not it');
 });
+
+test('step 3 is done by a bounce past a metre, not by the drop itself', () => {
+  const done = stageById('planet').done;
+  assert.equal(done({ bounced: 0 }), false, 'dropped, not yet landed');
+  assert.equal(done({ bounced: 0.75 }), false, 'bounced, not high enough');
+  assert.equal(done({ bounced: 1.2 }), true);
+});
+
+test('steps 4–6 each carry a one-line objective with a formula', () => {
+  for (const id of ['friction', 'fluid', 'collide']) {
+    const s = stageById(id);
+    assert.ok(s.goal && s.goal.length < 45, id);
+    assert.ok(s.goalHint, id);
+  }
+});
+
+test('step 6 needs a hit the reader sent it into', () => {
+  const done = stageById('collide').done;
+  const p = { v0: 0, pushForce: 0, pushSeconds: 0, control: { mode: 'none' } };
+  assert.equal(done({ hit: true, params: p }), false, 'knocked by the scene');
+  assert.equal(done({ hit: false, params: { ...p, v0: 4 } }), false, 'moving, no hit');
+  assert.equal(done({ hit: true, params: { ...p, v0: 4 } }), true);
+  assert.equal(done({ hit: true, params: { ...p, control: { mode: 'keys' } } }), true);
+});
+
+test('step 5 is done by floating at rest, not by sinking', () => {
+  const done = stageById('fluid').done;
+  const main = { weight: 10, speed: 0.02 };
+  assert.equal(done({ main, forces: [{ id: 'buoyancy', magnitude: 10 }] }), true);
+  assert.equal(done({ main, forces: [{ id: 'buoyancy', magnitude: 4 }] }), false);
+  assert.equal(done({ main: { ...main, speed: 1 }, forces: [{ id: 'buoyancy', magnitude: 12 }] }), false);
+});
