@@ -39,6 +39,19 @@ const CONTACT_TOLERANCE = 1e-3;
 const BOUNCE_THRESHOLD = 0.05;
 
 /**
+ * How fast a body was approaching at the instant it touched, rather than at the
+ * end of the step that found it already a little way in.
+ *
+ * By the time a contact is noticed the body has fallen `depth` past the surface
+ * and picked up speed doing it. Pushing it back out without taking that speed
+ * off hands it m·a·depth of energy on every bounce: nothing on a big bounce,
+ * everything on a small one. A rubber ball hopped at 7 cm/s for ever, never
+ * slowing enough to settle.
+ */
+const touchSpeed = (approach, accIn, depth) =>
+  accIn > 0 && depth > 0 ? Math.sqrt(Math.max(0, approach * approach - 2 * accIn * depth)) : approach;
+
+/**
  * A spent projectile stops being part of the experiment and starts being
  * clutter, so it fades out and goes.
  *
@@ -548,6 +561,26 @@ export function advance(world, dt, maxStep = 0.002) {
   return plan.count ? { ...next, events } : world;
 }
 
+/**
+ * The acceleration gravity alone gives a body.
+ *
+ * Only gravity's share of the speed gained inside a surface is taken off at a
+ * contact, because only gravity's is paid back as height when the body is
+ * pushed out. A push's work is already on the books, and removing it there too
+ * would lose energy the ledger says was delivered.
+ */
+function pullOf(result, mass) {
+  let x = 0;
+  let y = 0;
+  for (const f of result.forces) {
+    if (f.id !== 'weight') continue;
+    x += f.vec.x;
+    y += f.vec.y;
+  }
+  const m = Math.max(mass, 1e-12);
+  return vec(x / m, y / m);
+}
+
 /** The part of the load that is not a contact, and so does not let up. */
 function sustainedForce(result) {
   let x = 0;
@@ -731,7 +764,7 @@ export function step(world, dt) {
       ? rollAngle(b.spin, ((dot(b.vel, rollTangent) + dot(vel, rollTangent)) / 2) * dt, spinRadius)
       : b.spin;
 
-    return { ...b, pos, vel, angle, flip: wanted.flip, spin };
+    return { ...b, pos, vel, angle, flip: wanted.flip, spin, fall: pullOf(result, b.mass) };
   });
 
   // Contacts are resolved after everyone has moved, so an impact and a bounce
@@ -914,10 +947,13 @@ function resolveGround(bodies, index, world, ledger, events) {
     const e = restitutionPair(ground.restitution, ground.stiffness, b.restitution, b.stiffness);
     const normalPart = scale(n, approach);
     const tangentPart = sub(b.vel, normalPart);
+    const speed = touchSpeed(-approach, -dot(b.fall ?? ZERO, n), -gap);
 
-    if (Math.abs(approach) > BOUNCE_THRESHOLD) {
-      vel = add(tangentPart, scale(n, -approach * e));
-      events.push({ type: 'bounce', id: b.id, speed: Math.abs(approach), e, t: world.t });
+    // Judged on the rebound: one too slow to leave counts as resting, and the
+    // floor would then hold it up while it drifted away for ever.
+    if (speed * e > BOUNCE_THRESHOLD) {
+      vel = add(tangentPart, scale(n, speed * e));
+      events.push({ type: 'bounce', id: b.id, speed, e, t: world.t });
     } else {
       // Too slow to bounce: it settles. Without this a ball jitters forever on
       // the floor, gaining a pixel of height every frame.
@@ -981,9 +1017,10 @@ function resolveWalls(bodies, index, world, ledger, events) {
       const e = restitutionPair(hit.restitution, hit.stiffness, b.restitution, b.stiffness);
       const normalPart = scale(hit.normal, approach);
       const tangentPart = sub(b.vel, normalPart);
-      if (Math.abs(approach) > BOUNCE_THRESHOLD) {
-        vel = add(tangentPart, scale(hit.normal, -approach * e));
-        events.push({ type: 'bounce', id: b.id, surface: 'wall', speed: Math.abs(approach), e, t: world.t });
+      const speed = touchSpeed(-approach, -dot(b.fall ?? ZERO, hit.normal), hit.depth);
+      if (speed * e > BOUNCE_THRESHOLD) {
+        vel = add(tangentPart, scale(hit.normal, speed * e));
+        events.push({ type: 'bounce', id: b.id, surface: 'wall', speed, e, t: world.t });
       } else {
         vel = tangentPart;
       }
@@ -1163,20 +1200,25 @@ function resolvePairs(bodies, world, ledger, events) {
       const pairE = world.materialBounce
         ? restitutionPair(a.restitution, a.stiffness, b.restitution, b.stiffness)
         : world.collisionRestitution;
-      const e = Math.abs(approach) > BOUNCE_THRESHOLD ? pairE : 0;
+      const overlap = touchAt - distance;
+      const totalMass = a.mass + b.mass;
+      const shareA = a.fixed ? 0 : b.mass / totalMass;
+      const shareB = b.fixed ? 0 : a.mass / totalMass;
+      const speed = touchSpeed(approach, dot(sub(a.fall ?? ZERO, b.fall ?? ZERO), n), overlap);
+      const e = speed * pairE > BOUNCE_THRESHOLD ? pairE : 0;
       const ua = dot(a.vel, n);
       const ub = dot(b.vel, n);
-      const solved = collide1D(a.mass, ua, b.mass, ub, e);
+      // Take off the closing speed gained while sinking into each other, split
+      // the same way the overlap is.
+      const solved = collide1D(a.mass, ua - (approach - speed) * shareA, b.mass, ub + (approach - speed) * shareB, e);
 
       const newA = add(sub(a.vel, scale(n, ua)), scale(n, solved.after.v1));
       const newB = add(sub(b.vel, scale(n, ub)), scale(n, solved.after.v2));
 
       // Separate them so they are exactly touching, sharing the correction in
       // inverse proportion to mass — the heavy one barely moves.
-      const overlap = touchAt - distance;
-      const totalMass = a.mass + b.mass;
-      const shiftA = a.fixed ? 0 : overlap * (b.mass / totalMass);
-      const shiftB = b.fixed ? 0 : overlap * (a.mass / totalMass);
+      const shiftA = overlap * shareA;
+      const shiftB = overlap * shareB;
 
       bodies[i] = { ...a, vel: a.fixed ? a.vel : newA, pos: add(a.pos, scale(n, -shiftA)) };
       bodies[j] = { ...b, vel: b.fixed ? b.vel : newB, pos: add(b.pos, scale(n, shiftB)) };

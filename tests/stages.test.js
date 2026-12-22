@@ -1383,3 +1383,11 @@ test('the floor material sets the bounce, not one value for every floor', () => 
   assert.equal(fixed.restitution, 0.4);
   assert.equal(fixed.stiffness, null);
 });
+
+test('a bouncing ball comes to rest instead of hopping for ever', () => {
+  // Rubber at e 0.85 from 3 m: t₀(1 + e)/(1 − e) ≈ 9.65 s of bouncing, then still.
+  for (const [stageId, patch] of [['planet', {}], ['friction', { y0: 3, slopeDeg: 0 }], ['friction', { y0: 3, slopeDeg: 0, planetMass: P.planetMass * 10 }]]) {
+    const w = run(stageId, { materialId: 'rubber', dropHeight: 3, pushSeconds: 0, v0: 0, ...patch }, 20, 1 / 60);
+    assert.ok(Math.abs(findBody(w.world, 'main').vel.y) < 1e-6, `${stageId} still moving`);
+  }
+});
