@@ -1857,7 +1857,7 @@ export function render({ controls = true } = {}) {
         else ctx.removeObject(id);
         render();
       },
-      fitView,
+      fitView: homeButton,
       zoomBy,
       // Pan is the existing tool: while it is on, every drag moves the view —
       // including one that starts on an object, which is what a crowded bench
@@ -2441,7 +2441,24 @@ function fitView() {
     // where a world box belongs and framed on NaN.
     draft.view.camera = { mode: 'manual', ...autoView(shownWorld(), 'main') };
   }, { sim: 'none' });
+  homedSpan = state.view.camera.span;
   sayZoom('Fitted to the bench');
+}
+
+/*
+ * The Home button, as a toggle: the first press fits the object on screen,
+ * the next keeps it there — the camera follows it, at that zoom, until Home
+ * is pressed again. Something sliding off down a slope stays in view.
+ */
+let homedSpan = null;
+function homeButton() {
+  const cam = state.view.camera;
+  if (cam.mode !== 'follow' && cam.mode === 'manual' && cam.span === homedSpan) {
+    update((draft) => { draft.view.camera = { ...draft.view.camera, mode: 'follow' }; }, { sim: 'none' });
+    sayZoom('Following it — Home again to stop');
+    return;
+  }
+  fitView();
 }
 
 /**
@@ -2477,6 +2494,15 @@ function startView(world) {
 
 /** Zoom about the middle of the screen, for the buttons. */
 function zoomBy(factor) {
+  // Following: zoom and keep following, rather than letting go of it.
+  if (state.view.camera.mode === 'follow') {
+    const v = state.view.camera;
+    v.span = zoomAbout(v, { x: v.cx, y: v.cy }, factor).span;
+    saveSoon();
+    paint(true);
+    sayZoom(viewWidthSaid());
+    return;
+  }
   update((draft) => { takeManualView(draft); }, { sim: 'none' });
   const v = state.view.camera;
   const next = zoomAbout(v, { x: v.cx, y: v.cy }, factor);
@@ -3862,8 +3888,12 @@ function wireInput() {
     if (!about) return;
     event.preventDefault();
     const px = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
-    takeManualView(state);
-    Object.assign(state.view.camera, zoomAbout(state.view.camera, about, Math.exp(-px * 0.0015)));
+    const next = zoomAbout(state.view.camera, about, Math.exp(-px * 0.0015));
+    if (state.view.camera.mode === 'follow') state.view.camera.span = next.span;
+    else {
+      takeManualView(state);
+      Object.assign(state.view.camera, zoomAbout(state.view.camera, about, Math.exp(-px * 0.0015)));
+    }
     saveSoon();
     paint(true);
     sayZoom(viewWidthSaid());

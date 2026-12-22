@@ -44,6 +44,7 @@ const ICON_PATHS = {
   zoomIn: ['M10.5 4.5a6 6 0 1 0 0 12a6 6 0 1 0 0-12', 'M15 15l5 5', 'M10.5 8v5', 'M8 10.5h5'],
   zoomOut: ['M10.5 4.5a6 6 0 1 0 0 12a6 6 0 1 0 0-12', 'M15 15l5 5', 'M8 10.5h5'],
   home: ['M4 11.5L12 5l8 6.5', 'M6.5 10v9h11v-9'],
+  follow: ['M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0', 'M12 3v4', 'M12 17v4', 'M3 12h4', 'M17 12h4'],
   pan: ['M12 3v18', 'M3 12h18', 'M9 6l3-3 3 3', 'M9 18l3 3 3-3', 'M6 9l-3 3 3 3', 'M18 9l3 3-3 3'],
   trash: ['M4 7h16', 'M9 7V4.5h6V7', 'M6.5 7l1 12.5h9l1-12.5', 'M10 11v5.5', 'M14 11v5.5'],
   globe: ['M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18', 'M3 12h18', 'M12 3c3 3.2 3 14.8 0 18', 'M12 3c-3 3.2-3 14.8 0 18'],
@@ -366,12 +367,15 @@ export function stageFurniture({ state, actions }) {
     on: { click: go },
   }, icon(name));
   const panning = state.ui.tool === 'pan';
+  const following = state.view?.camera?.mode === 'follow';
   const view = el('div', { class: 'stage-ui__view' }, [
     viewBtn('pan', panning ? 'Panning: every drag moves the view. Tap to stop.' : 'Pan: make every drag move the view',
       'pan', actions.togglePan, panning),
     viewBtn('zoomIn', 'Zoom in', 'in', () => actions.zoomBy(1.5)),
     viewBtn('zoomOut', 'Zoom out', 'out', () => actions.zoomBy(1 / 1.5)),
-    viewBtn('home', 'Home: fit the bench back on screen', 'home', actions.fitView),
+    following
+      ? viewBtn('follow', 'Following the object. Tap to stop.', 'home', actions.fitView, true)
+      : viewBtn('home', 'Home: fit the object on screen. Tap again to follow it.', 'home', actions.fitView),
   ]);
 
   /*
