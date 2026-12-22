@@ -1,6 +1,6 @@
 # PhysicsBench: skill sync
 
-Skill revision: r16
+Skill revision: r18
 
 Which revision of the `detronics-app` skill this app is in step with. To bring it up to date later:
 read this number, take every entry above it in the skill's `CHANGELOG.md`, run each entry's Detect
@@ -11,6 +11,8 @@ than a recipient of them.
 
 ## Adopted
 
+- **r18** · Things to find: the page and what goes on it — 2026-12-22 *(built here; written from v1.33.1)*
+- **r17** · Interactive: the button set, objectives, follow — 2026-12-22 *(built here, v1.27.0–1.33.1)*
 - **r16** · Interactive: the view is operable by sight — 2026-12-21 *(v1.21.0–1.24.0; built here)*
 - **r12** · security baseline — 2026-12-21 *(v1.23.0: content security policy, `el()` refuses markup
   and `javascript:` links and adds `rel` to new tabs, `icon()`, `tests/security.test.js` 6 of 6,
