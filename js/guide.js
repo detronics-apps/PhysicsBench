@@ -692,15 +692,14 @@ export const categories = () => [...new Set(HOWTOS.map((h) => h.category))];
  */
 export const WHATS_NEW = {
   title: "What's new",
-  version: '1.31.0',
+  version: '1.31.1',
   body: [
     ['Masses in a unit you can read',
       'Every mass box has its unit beside it: g, kg, t, thousand t, million t and up. Type in the '
       + 'unit shown, or type one — "100 kg", "3 million t" — and the box picks the clearest unit '
       + 'afterwards. To go back down, pick a smaller unit or type a fraction.'],
-    ['A hint with the formula',
-      'Step 2\'s objective has a Hint button: G·m₁·m₂/r² with the numbers on the bench, and why '
-      + 'halving the distance does as much as quadrupling a mass.'],
+    ['A short objective',
+      'Step 2 says one thing — get the masses to move — and the lightbulb beside it shows the formula.'],
     ['Step 3 opens on the planet',
       'Arriving on step 3, or pressing Reset there, shows the curve of the planet across the bottom '
       + 'of the screen. Home still zooms in on the object.'],

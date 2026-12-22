@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.31.1
+
+### A short objective
+
+Step 2's objective is one line, "Get the masses to move.", with a lightbulb icon that shows the
+formula and nothing else: F = G · m₁ · m₂ / r². The worked numbers and notes that 1.31.0 put
+behind a Hint button were more than an objective should carry.
+
 ## 1.31.0
 
 ### Masses in a unit you can read

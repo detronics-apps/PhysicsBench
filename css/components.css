@@ -2503,14 +2503,13 @@ html[data-layout='interactive'][data-page='bench'] #stage .scene__sag { display:
 .mass-field { display: flex; gap: var(--space-2); }
 .mass-field__number { flex: 1 1 auto; min-width: 0; }
 .mass-field__unit { flex: 0 0 auto; width: auto; }
+.objective__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .objective__toggle {
-  align-self: flex-start; margin-top: var(--space-1);
-  padding: 2px var(--space-2); min-height: 28px;
-  font: inherit; font-size: 12px; font-weight: 600; color: var(--accent-strong);
-  background: none; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; margin: -4px -6px -4px 0; padding: 0;
+  color: var(--text-dim); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer;
 }
-.objective__hint { display: flex; flex-direction: column; gap: 2px; margin-top: var(--space-2); }
+.objective__toggle[aria-expanded="true"] { color: var(--accent-strong); }
+.objective__toggle svg { width: 18px; height: 18px; }
+.objective__hint { margin-top: var(--space-1); font-weight: 700; font-size: 14px; }
 .objective__hint[hidden] { display: none; }
-.objective__formula { font-weight: 700; font-size: 14px; }
-.objective__line { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--text-dim); overflow-wrap: anywhere; }
-.objective__note { margin: var(--space-1) 0 0; font-size: 12px; }

@@ -41,7 +41,7 @@ import { fluidById } from './drag.js';
 import { describeWorld, uniformFieldValid, everydayComparison } from './gravitation.js';
 import { isRealWall, wall as makeWall, MAX_WALLS } from './segments.js';
 import { facing } from './orient.js';
-import { fmtFixed, fmtTonnes, fmtSci } from './format.js';
+import { fmtFixed, fmtTonnes } from './format.js';
 import { G } from './constants.js';
 
 /** How many objects one scene may hold, cannon shots included. */
@@ -123,29 +123,8 @@ export const STAGES = [
       const pull = (G * ((main.mass ?? 0) + (other.mass ?? 0))) / (gap * gap);
       return closing > 0.1 && pull > 0.01;
     },
-    goal: 'Get the two masses moving towards each other on their own. '
-      + 'Change only their masses, or the distance between them.',
-    /*
-     * The hint is the formula, with the numbers on the bench in it — and the
-     * one thing worth noticing about it: the masses count once, the distance
-     * counts twice.
-     */
-    goalHint: ({ main, other }) => {
-      if (!main || !other) return null;
-      const r = Math.hypot(other.pos.x - main.pos.x, other.pos.y - main.pos.y);
-      const force = (G * main.mass * other.mass) / (r * r);
-      return {
-        formula: 'F = G · m₁ · m₂ / r²',
-        lines: [
-          `= ${fmtSci(G)} × ${fmtSci(main.mass)} kg × ${fmtSci(other.mass)} kg ÷ (${fmtSci(r)} m)²`,
-          `= ${fmtSci(force)} N`,
-        ],
-        notes: [
-          'Double either mass and the pull doubles.',
-          'Halve the distance and it is four times as strong: r is squared.',
-        ],
-      };
-    },
+    goal: 'Get the masses to move.',
+    goalHint: 'F = G · m₁ · m₂ / r²',
     hint: 'Gravity between everyday objects is far too weak to see, so stop '
       + 'being reasonable about it. Wind both masses up — further than '
       + 'anything real — and keep going until the two of them visibly start '

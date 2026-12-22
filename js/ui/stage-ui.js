@@ -39,6 +39,7 @@ import { el, svg, clear } from './dom.js';
  */
 const ICON_PATHS = {
   plus: ['M12 5v14', 'M5 12h14'],
+  bulb: ['M9 18h6', 'M10 21h4', 'M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3'],
   graph: ['M4 4v16h16', 'M7 15l4-5 3 3 6-7'],
   zoomIn: ['M10.5 4.5a6 6 0 1 0 0 12a6 6 0 1 0 0-12', 'M15 15l5 5', 'M10.5 8v5', 'M8 10.5h5'],
   zoomOut: ['M10.5 4.5a6 6 0 1 0 0 12a6 6 0 1 0 0-12', 'M15 15l5 5', 'M8 10.5h5'],
@@ -424,27 +425,25 @@ export function stageFurniture({ state, actions }) {
       'data-field': `objective:${state.stage}`,
       role: 'status',
     }, [
-      el('span', { class: 'objective__label', text: actions.goal.met ? '✓ Done' : 'Objective' }),
-      el('span', { class: 'objective__text', text: actions.goal.text }),
-      actions.goal.hint ? el('button', {
-        class: 'objective__toggle', type: 'button', 'data-field': 'objective:hint',
-        'aria-expanded': String(goalHintOpen),
-        text: goalHintOpen ? 'Hide the hint' : 'Hint',
-        on: {
-          click: (event) => {
-            goalHintOpen = !goalHintOpen;
-            const card = event.currentTarget.closest('.objective');
-            card.querySelector('.objective__hint').hidden = !goalHintOpen;
-            event.currentTarget.textContent = goalHintOpen ? 'Hide the hint' : 'Hint';
-            event.currentTarget.setAttribute('aria-expanded', String(goalHintOpen));
+      el('div', { class: 'objective__head' }, [
+        el('span', { class: 'objective__label', text: actions.goal.met ? '✓ Done' : 'Objective' }),
+        actions.goal.hint ? el('button', {
+          class: 'objective__toggle', type: 'button', 'data-field': 'objective:hint',
+          title: 'Hint', 'aria-label': 'Hint', 'aria-expanded': String(goalHintOpen),
+          on: {
+            click: (event) => {
+              goalHintOpen = !goalHintOpen;
+              const card = event.currentTarget.closest('.objective');
+              card.querySelector('.objective__hint').hidden = !goalHintOpen;
+              event.currentTarget.setAttribute('aria-expanded', String(goalHintOpen));
+            },
           },
-        },
-      }) : null,
-      actions.goal.hint ? el('div', { class: 'objective__hint', hidden: !goalHintOpen }, [
-        el('div', { class: 'objective__formula', text: actions.goal.hint.formula }),
-        ...actions.goal.hint.lines.map((line) => el('div', { class: 'objective__line', text: line })),
-        ...actions.goal.hint.notes.map((note) => el('p', { class: 'objective__note', text: note })),
-      ]) : null,
+        }, icon('bulb')) : null,
+      ]),
+      el('span', { class: 'objective__text', text: actions.goal.text }),
+      actions.goal.hint
+        ? el('div', { class: 'objective__hint', hidden: !goalHintOpen, text: actions.goal.hint })
+        : null,
     ]) : null,
     /*
      * Delete, top centre, and only while something that can go is selected.

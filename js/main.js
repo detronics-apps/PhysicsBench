@@ -80,7 +80,7 @@ import { cannonName } from './ui/bench.js';
 
 /** Bumped on every release. Read it before debugging anything: a stale cache
  *  serving yesterday's build has cost more time here than any actual bug. */
-export const APP_VERSION = '1.31.0';
+export const APP_VERSION = '1.31.1';
 
 const dom = {};
 let sim = { scenario: null, world: null, recorder: createRecorder(), key: '' };
@@ -3620,12 +3620,7 @@ function stageGoal() {
   if (!stage?.goal) return null;
   const met = goalsMet.get(stage.id);
   if (met !== undefined && performance.now() - met > GOAL_TICK_MS) return null;
-  const world = shownWorld();
-  let hint = null;
-  try {
-    hint = stage.goalHint?.({ main: world ? inspect(world, 'main') : null, other: world ? inspect(world, 'other') : null });
-  } catch { hint = null; }
-  return { text: stage.goal, met: met !== undefined, hint };
+  return { text: stage.goal, met: met !== undefined, hint: stage.goalHint || null };
 }
 
 function checkAchievements(force = false) {
