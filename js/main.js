@@ -80,7 +80,7 @@ import { cannonName } from './ui/bench.js';
 
 /** Bumped on every release. Read it before debugging anything: a stale cache
  *  serving yesterday's build has cost more time here than any actual bug. */
-export const APP_VERSION = '1.30.0';
+export const APP_VERSION = '1.31.0';
 
 const dom = {};
 let sim = { scenario: null, world: null, recorder: createRecorder(), key: '' };
@@ -586,6 +586,12 @@ function goToStage(id) {
     draft.transport.playing = false;
   }, { sim: 'full' });
 
+  // Arriving on a world, show the world: the ground under the object.
+  if (interactive() && sim.scenario?.features?.has('planet')) {
+    state.view.camera = { mode: 'manual', ...startView(sim.world) };
+    render();
+  }
+
   if (firstVisit) focusNewSections(previous);
 }
 
@@ -1029,7 +1035,8 @@ function growthView(frame) {
   const cap = base.span * 60;
   const wanted = Math.min(cap, Math.max(base.span, frame.radius * 3));
   const home = frame.u > 0.75 ? easeInOut((frame.u - 0.75) / 0.25) : 0;
-  const span = Math.exp(Math.log(wanted) + (Math.log(base.span) - Math.log(wanted)) * home);
+  const end = growth.home || base;
+  const span = Math.exp(Math.log(wanted) + (Math.log(end.span) - Math.log(wanted)) * home);
   /*
    * The object high in the frame, so what is under it has room to show — but
    * with a third of the view still above it, so there is always sky and a
@@ -1039,8 +1046,11 @@ function growthView(frame) {
    */
   const pulled = (span - base.span) / Math.max(1e-9, cap - base.span);
   const tall = manualBox({ cx: 0, cy: 0, span }).maxY * 2;
-  const cy = base.cy + ((object?.pos.y ?? base.cy) - tall * 0.18 - base.cy) * Math.min(1, pulled * 4);
-  return { ...state.view, camera: { mode: 'manual', cx: base.cx, cy, span } };
+  const rising = base.cy + ((object?.pos.y ?? base.cy) - tall * 0.18 - base.cy) * Math.min(1, pulled * 4);
+  // Over the last quarter, settle on the view step 3 opens with.
+  const cy = rising + (end.cy - rising) * home;
+  const cx = base.cx + (end.cx - base.cx) * home;
+  return { ...state.view, camera: { mode: 'manual', cx, cy, span } };
 }
 
 /** What to say about it while it happens. */
@@ -1110,8 +1120,9 @@ function growPlanet() {
   state.transport.playing = false;
   cancelAnimationFrame(clock.raf);
   growth = { started: performance.now() + settle, frame: growthWorld(0) };
-  // Where the camera starts, and comes back to.
+  // Where the camera starts, and where it settles: step 3's opening view.
   growth.base = boxView(sceneCamera(growth.frame.world, 'main', state.view).world);
+  growth.home = startView(growthWorld(1).world);
   render();
 
   const finish = () => {
@@ -2385,6 +2396,59 @@ function fitView() {
   sayZoom('Fitted to the bench');
 }
 
+/**
+ * Where a step starts, and where Reset goes: Home's framing, widened until
+ * the ground under the object is in view near the bottom of the screen.
+ *
+ * Home is "show me the object", and frames it tightly. Arriving somewhere, or
+ * starting again, is "show me where it is" — an object hanging in empty grid
+ * says nothing about the planet it is above. So the surface sits a tenth of
+ * the way up from the bottom and the object a quarter down from the top, and
+ * the view is never tighter than Home's.
+ */
+function surfaceView(world) {
+  const fit = autoView(world, 'main');
+  const body = world && findBody(world, 'main');
+  const gap = world ? elevation(world, 'main') : null;
+  if (!body || gap === null || !Number.isFinite(gap)) return fit;
+  const support = body.kind === 'ball' ? body.radius : body.height / 2;
+  const half = manualBox(fit).maxY - fit.cy;
+  const surface = body.pos.y - support - Math.max(0, gap);
+  if (surface >= fit.cy - half * 0.8) return fit;
+  const tall = Math.max(half * 2, (body.pos.y + support - surface) / 0.65);
+  return { cx: body.pos.x, cy: surface + tall * 0.4, span: tall * (fit.span / (half * 2)) };
+}
+
+/**
+ * Step 3's opening view, and Reset's on it: the planet, curving across the
+ * bottom of the screen, with the object on top.
+ *
+ * Home frames the object, and at the object's scale a planet is a flat line —
+ * nothing on screen says there is a world under it. Wide enough that the sag
+ * across the view is about six per cent of its width, the curve is plain on a
+ * phone and on a desktop; the top of the planet sits a fifth of the way up,
+ * and the view grows if the object is too high to fit above it.
+ */
+function planetView(world) {
+  const fit = autoView(world, 'main');
+  const planet = world?.bodies.find((b) => b.kind === 'planet');
+  const body = world && findBody(world, 'main');
+  if (!planet || !body || !(planet.radius > 0)) return fit;
+  const support = body.kind === 'ball' ? body.radius : body.height / 2;
+  const aspect = ((manualBox(fit).maxY - fit.cy) * 2) / fit.span;
+  const top = planet.pos.y + planet.radius;
+  const tall = Math.max(fit.span, 0.48 * planet.radius) * aspect;
+  const needed = Math.max(tall, (body.pos.y + support - top) / 0.55);
+  return { cx: body.pos.x, cy: top + needed * 0.3, span: needed / aspect };
+}
+
+/** Where Reset and a newly arrived step put the camera. */
+function startView(world) {
+  if (world?.ground) return surfaceView(world);
+  if (world?.bodies.some((b) => b.kind === 'planet')) return planetView(world);
+  return autoView(world, 'main');
+}
+
 /** Zoom about the middle of the screen, for the buttons. */
 function zoomBy(factor) {
   update((draft) => { takeManualView(draft); }, { sim: 'none' });
@@ -3375,8 +3439,8 @@ const actions = {
      * Only where the view is being held, which is Interactive — on the page
      * layout the automatic framing has already done it.
      */
-    if (interactive() && state.view.camera.mode === 'manual') {
-      state.view.camera = { mode: 'manual', ...autoView(sim.world, 'main') };
+    if (interactive()) {
+      state.view.camera = { mode: 'manual', ...startView(sim.world) };
     }
     render();
   },
@@ -3556,7 +3620,12 @@ function stageGoal() {
   if (!stage?.goal) return null;
   const met = goalsMet.get(stage.id);
   if (met !== undefined && performance.now() - met > GOAL_TICK_MS) return null;
-  return { text: stage.goal, met: met !== undefined };
+  const world = shownWorld();
+  let hint = null;
+  try {
+    hint = stage.goalHint?.({ main: world ? inspect(world, 'main') : null, other: world ? inspect(world, 'other') : null });
+  } catch { hint = null; }
+  return { text: stage.goal, met: met !== undefined, hint };
 }
 
 function checkAchievements(force = false) {

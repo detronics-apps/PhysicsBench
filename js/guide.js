@@ -584,6 +584,12 @@ export const FEATURES = [
       + 'the pair touching. Pairs with no published figure are estimated and marked so.',
   },
   {
+    name: 'Masses in any unit',
+    where: 'Every mass box',
+    what: 'Type "100 kg", "2.5 t" or "3 million t", or just a number in the unit shown. The box '
+      + 'then shows the mass in the unit that reads best, so a million kilograms comes back as 1,000 t.',
+  },
+  {
     name: 'Materials have a tone',
     where: 'From step 4 · the ground, a liquid, each wall',
     what: 'Each material is drawn in a faint tone of its own, so a wooden wall next to a steel '
@@ -686,8 +692,18 @@ export const categories = () => [...new Set(HOWTOS.map((h) => h.category))];
  */
 export const WHATS_NEW = {
   title: "What's new",
-  version: '1.30.0',
+  version: '1.31.0',
   body: [
+    ['Masses in a unit you can read',
+      'Every mass box has its unit beside it: g, kg, t, thousand t, million t and up. Type in the '
+      + 'unit shown, or type one — "100 kg", "3 million t" — and the box picks the clearest unit '
+      + 'afterwards. To go back down, pick a smaller unit or type a fraction.'],
+    ['A hint with the formula',
+      'Step 2\'s objective has a Hint button: G·m₁·m₂/r² with the numbers on the bench, and why '
+      + 'halving the distance does as much as quadrupling a mass.'],
+    ['Step 3 opens on the planet',
+      'Arriving on step 3, or pressing Reset there, shows the curve of the planet across the bottom '
+      + 'of the screen. Home still zooms in on the object.'],
     ['The planet is the right shape at every zoom',
       'Zoom out from the object to the whole Earth and its surface is the true curve all the way, '
       + 'wherever the view is centred, with the object sitting on top of it.'],

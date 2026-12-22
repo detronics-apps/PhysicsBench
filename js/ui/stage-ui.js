@@ -426,6 +426,25 @@ export function stageFurniture({ state, actions }) {
     }, [
       el('span', { class: 'objective__label', text: actions.goal.met ? '✓ Done' : 'Objective' }),
       el('span', { class: 'objective__text', text: actions.goal.text }),
+      actions.goal.hint ? el('button', {
+        class: 'objective__toggle', type: 'button', 'data-field': 'objective:hint',
+        'aria-expanded': String(goalHintOpen),
+        text: goalHintOpen ? 'Hide the hint' : 'Hint',
+        on: {
+          click: (event) => {
+            goalHintOpen = !goalHintOpen;
+            const card = event.currentTarget.closest('.objective');
+            card.querySelector('.objective__hint').hidden = !goalHintOpen;
+            event.currentTarget.textContent = goalHintOpen ? 'Hide the hint' : 'Hint';
+            event.currentTarget.setAttribute('aria-expanded', String(goalHintOpen));
+          },
+        },
+      }) : null,
+      actions.goal.hint ? el('div', { class: 'objective__hint', hidden: !goalHintOpen }, [
+        el('div', { class: 'objective__formula', text: actions.goal.hint.formula }),
+        ...actions.goal.hint.lines.map((line) => el('div', { class: 'objective__line', text: line })),
+        ...actions.goal.hint.notes.map((note) => el('p', { class: 'objective__note', text: note })),
+      ]) : null,
     ]) : null,
     /*
      * Delete, top centre, and only while something that can go is selected.
@@ -615,6 +634,9 @@ export function setSheet(target) { openSheet = target; }
  * on arrival would point at nothing.
  */
 let firstSeen = null;
+
+/* Whether the objective's hint is open, across rebuilds. */
+let goalHintOpen = false;
 const FLASH_MS = 1800;
 
 function markNew(nodes, { hold = false } = {}) {

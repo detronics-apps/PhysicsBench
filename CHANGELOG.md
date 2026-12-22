@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.31.0
+
+### Masses in a unit you can read
+
+Large masses showed as "1.00 × 10⁷", which the box could not read back — editing it turned it
+red — and the object stopped at ten million kilograms. Every mass box (the object, the second
+mass, objects added on the bench) now has a unit list beside it: g, kg, t, thousand t, million t,
+billion t, trillion t. The rule is one sentence: **what you type is in the unit shown, unless you
+type a unit with it.** "100" in a tonnes box is 100 t; "100 kg" is 100 kg anywhere; "3 million t",
+"1,000,000", "1e9" and "1.00 × 10⁷" all read. After each entry the box picks the unit that reads
+best — up at ten thousand for kg and t, at a thousand once the unit is a word — so a million
+kilograms comes back as "1,000 t". To come back down, pick a smaller unit (the same mass, said
+differently), type a fraction (0.1 t is 100 kg), or type the unit. A value past the limits is
+clamped and shown, never left red. Every number box reads the "× 10ⁿ" form now, and thousands
+separators.
+
+All masses go up to 10²⁷ kg, so both masses can be raised as far as the objective needs.
+
+### The objective, and a hint
+
+Step 2's objective says what it tests: get the two masses moving towards each other on their own,
+changing only their masses or the distance between them. A **Hint** button opens F = G·m₁·m₂/r²
+with the numbers on the bench worked through, and the point of it: double a mass and the pull
+doubles, halve the distance and it is four times as strong.
+
+### Step 3 opens on the planet
+
+Arriving on step 3 — after the growth, or from the step list — and pressing Reset there show the
+planet's curve across the bottom of the screen with the object on top, wide enough that the sag is
+about six per cent of the view. The growth's last quarter settles on that same view, so there is no
+jump. Home still frames the object tightly. On steps 4–6 Reset keeps the floor in view at the
+object's scale.
+
 ## 1.30.0
 
 ### The planet is the right shape at every zoom

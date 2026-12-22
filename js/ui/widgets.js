@@ -13,7 +13,7 @@
  */
 
 import { el, svg as svgEl, field, infoIcon, select, chips } from './dom.js';
-import { parseEng } from '../units.js';
+import { readNumber, MASS_UNITS, pickMassUnit, showMass, parseMass } from '../quantity.js';
 import { fmtFixed } from '../format.js';
 
 /**
@@ -30,7 +30,8 @@ export function parseNumber(text) {
     .replace(/\s*(m\/s²|m\/s2|m\/s|kg·m\/s|kg|N·m|N|J|W|s|m|deg|degrees?|°|rad|rpm)\s*$/i, '')
     .trim();
   const negative = /^[-−–]/.test(cleaned);
-  const value = parseEng(negative ? cleaned.slice(1).trim() : cleaned);
+  // Also reads back the "1.00 × 10⁷" the app displays large values as.
+  const value = readNumber(negative ? cleaned.slice(1).trim() : cleaned);
   if (value === null) return null;
   return negative ? -value : value;
 }
@@ -278,6 +279,66 @@ export function numberField(label, value, onChange, {
   });
 
   return field(unit ? `${label} (${unit})` : label, input, { info, hint });
+}
+
+/*
+ * The unit somebody picked in a mass box, kept until they next type a mass,
+ * so a sidebar rebuild in between does not snap it back.
+ */
+const massUnitChosen = new Map();
+
+/**
+ * A mass, typed in whatever unit it reads best in, with the unit beside it.
+ *
+ * What is typed is in the unit shown — "100" in a tonnes box is 100 t — unless
+ * a unit is typed with it: "100 kg", "3 million t". After each entry the box
+ * picks the unit again, so a million kilograms comes back as "1,000 t" rather
+ * than a power of ten. To go back down, pick a smaller unit from the list,
+ * type a fraction (0.1 t is 100 kg), or type the unit.
+ *
+ * Past the ends it is clamped and shown clamped, never left red: red is only
+ * for something that is not a mass at all.
+ */
+export function massField(label, kg, onChange, {
+  info, hint, min = 1e-6, max = 1e27, key = 'mass',
+} = {}) {
+  let unit = massUnitChosen.get(key) || pickMassUnit(kg);
+  const input = el('input', {
+    class: 'input mass-field__number',
+    type: 'text', inputmode: 'decimal', autocomplete: 'off', spellcheck: 'false',
+    value: showMass(kg, unit),
+    'data-field': key,
+    'aria-label': `${label}, in the unit chosen beside it`,
+  });
+  const units = select(MASS_UNITS.map((u) => ({ value: u.id, label: u.label })), unit, (id) => {
+    // The same mass, said in the other unit: nothing changes but the words.
+    const typed = parseMass(input.value, unit);
+    unit = id;
+    massUnitChosen.set(key, id);
+    input.value = showMass(typed ?? kg, unit);
+  }, { 'data-field': `${key}:unit`, 'aria-label': `${label} unit`, class: 'select mass-field__unit' });
+
+  const commit = () => {
+    const typed = parseMass(input.value, unit);
+    if (typed === null || !Number.isFinite(typed)) {
+      input.classList.add('input--invalid');
+      return;
+    }
+    input.classList.remove('input--invalid');
+    const clamped = Math.min(max, Math.max(min, typed));
+    massUnitChosen.delete(key);
+    unit = pickMassUnit(clamped);
+    units.value = unit;
+    input.value = showMass(clamped, unit);
+    if (clamped !== kg) onChange(clamped);
+  };
+  input.addEventListener('input', () => {
+    input.classList.toggle('input--invalid', parseMass(input.value, unit) === null);
+  });
+  input.addEventListener('change', commit);
+  input.addEventListener('keydown', (event) => { if (event.key === 'Enter') commit(); });
+
+  return field(label, el('div', { class: 'mass-field' }, [input, units]), { info, hint });
 }
 
 /** Trailing zeros are noise in an input box, unlike in a live readout. */

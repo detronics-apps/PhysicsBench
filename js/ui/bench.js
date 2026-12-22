@@ -8,7 +8,7 @@
 
 import { el, gearIcon, icon, select } from './dom.js';
 import {
-  section, subsection, numberField, sliderField, selectField, toggleField, stat, banner, table,
+  section, subsection, numberField, massField, sliderField, selectField, toggleField, stat, banner, table,
   buttonRow, button, grouped,
 } from './widgets.js';
 import {
@@ -241,8 +241,8 @@ function exportSection(ctx) {
 function objectSection(ctx, object, f) {
   const { params: p, set, at } = ctx;
   return section('The object', [
-    numberField('Mass', p.mass, (v) => set('mass', v), {
-      unit: 'kg', min: 0.001, max: 1e7, step: 0.5, key: 'mass',
+    massField('Mass', p.mass, (v) => set('mass', v), {
+      min: 0.001, max: 1e27, key: 'mass',
       info: 'How strongly it resists being accelerated. This is the one property '
         + 'the object has before anything happens to it.',
     }),
@@ -536,10 +536,8 @@ function otherMassSection(ctx) {
   const comparison = everydayComparison(p.mass, p.otherMass, Math.abs(p.otherX));
 
   return section('The second mass', [
-    // In tonnes: it starts at a thousand of them, and 1,000,000 kg is a number
-    // to count the zeros of.
-    numberField('Mass', p.otherMass / 1000, (v) => set('otherMass', v * 1000), {
-      unit: 't', min: 0.000001, max: 1e27, step: 100, key: 'otherMass',
+    massField('Mass', p.otherMass, (v) => set('otherMass', v), {
+      min: 0.001, max: 1e27, key: 'otherMass',
       info: 'Both masses appear in G·m₁·m₂/r², so doubling either one doubles the '
         + 'pull. Neither is "the one doing the pulling".',
     }),
@@ -973,8 +971,8 @@ function fluidSection(ctx, object) {
 function objectEditor(ctx, selected) {
   const { params: p } = ctx;
   return [
-    numberField('Mass', selected.mass, (v) => ctx.setObject(selected.id, { mass: v }), {
-      unit: 'kg', min: 0.001, max: 1e6, step: 0.5, key: `o:mass:${selected.id}`,
+    massField('Mass', selected.mass, (v) => ctx.setObject(selected.id, { mass: v }), {
+      min: 0.001, max: 1e27, key: `o:mass:${selected.id}`,
     }),
     selectField('Shape', SHAPES.map((x) => ({ value: x.id, label: `${x.label} — C_d ${x.cd}` })), selected.shapeId,
       (v) => {

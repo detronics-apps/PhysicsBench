@@ -2498,3 +2498,19 @@ html[data-layout='interactive'][data-page='bench'] #stage .scene__sag { display:
 @media (prefers-reduced-motion: reduce) {
   .is-new { animation: none; outline: 2px solid var(--accent-strong); outline-offset: 2px; }
 }
+
+/* A mass and its unit, side by side. */
+.mass-field { display: flex; gap: var(--space-2); }
+.mass-field__number { flex: 1 1 auto; min-width: 0; }
+.mass-field__unit { flex: 0 0 auto; width: auto; }
+.objective__toggle {
+  align-self: flex-start; margin-top: var(--space-1);
+  padding: 2px var(--space-2); min-height: 28px;
+  font: inherit; font-size: 12px; font-weight: 600; color: var(--accent-strong);
+  background: none; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer;
+}
+.objective__hint { display: flex; flex-direction: column; gap: 2px; margin-top: var(--space-2); }
+.objective__hint[hidden] { display: none; }
+.objective__formula { font-weight: 700; font-size: 14px; }
+.objective__line { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--text-dim); overflow-wrap: anywhere; }
+.objective__note { margin: var(--space-1) 0 0; font-size: 12px; }

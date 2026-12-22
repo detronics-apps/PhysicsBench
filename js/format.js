@@ -84,6 +84,14 @@ function superscripted(exponential) {
   return `${mantissa.replace('-', '−')}×10${digits}`;
 }
 
+/** Significant figures, with a written power of ten when it needs one: 6.67×10⁻¹¹. */
+export function fmtSci(value, digits = 3) {
+  const text = fmtNum(value, digits);
+  if (/e/.test(text)) return superscripted(text);
+  // Grouped, so a million reads as one: 1,000,000.
+  return Math.abs(Number(value)) >= 1e4 ? Number(text).toLocaleString('en-GB') : text;
+}
+
 /** Signed value with an explicit `+`, for anything where direction matters. */
 export function fmtSigned(value, decimals = 2) {
   const x = Number(value);
