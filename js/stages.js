@@ -84,6 +84,8 @@ export const STAGES = [
     short: 'Push',
     features: ['applied', 'shape'],
     done: ({ main }) => !!main && main.speed > 0.5,
+    goal: 'Get the mass to move.',
+    goalHint: 'F = m · a',
     hint: 'Open “The push” on the right and turn “How hard” up from zero, then '
       + 'press Play. Watch what the speed does while the push lasts, and what '
       + 'it does the moment the push stops.',
@@ -123,7 +125,7 @@ export const STAGES = [
       const pull = (G * ((main.mass ?? 0) + (other.mass ?? 0))) / (gap * gap);
       return closing > 0.1 && pull > 0.01;
     },
-    goal: 'Get the masses to move.',
+    goal: 'Get both masses to move, without pushing.',
     goalHint: 'F = G · m₁ · m₂ / r²',
     hint: 'Gravity between everyday objects is far too weak to see, so stop '
       + 'being reasonable about it. Wind both masses up — further than '

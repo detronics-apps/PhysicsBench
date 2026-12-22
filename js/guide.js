@@ -692,8 +692,12 @@ export const categories = () => [...new Set(HOWTOS.map((h) => h.category))];
  */
 export const WHATS_NEW = {
   title: "What's new",
-  version: '1.31.1',
+  version: '1.32.0',
   body: [
+    ['Objectives on steps 1 and 2',
+      'Step 1: get the mass to move. Step 2: get both masses to move, without pushing. The lightbulb '
+      + 'shows the formula behind each, F = m · a and F = G · m₁ · m₂ / r², and the card turns '
+      + 'green when you have done it.'],
     ['Masses in a unit you can read',
       'Every mass box has its unit beside it: g, kg, t, thousand t, million t and up. Type in the '
       + 'unit shown, or type one — "100 kg", "3 million t" — and the box picks the clearest unit '

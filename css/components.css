@@ -2486,7 +2486,7 @@ html[data-layout='interactive'][data-page='bench'] #stage .scene__sag { display:
   font-size: 13px; line-height: 1.35; color: var(--text);
 }
 .objective__label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-strong); }
-.objective.is-met { border-color: var(--ok); }
+.objective.is-met { border-color: var(--ok); background: var(--ok-soft); }
 .objective.is-met .objective__label { color: var(--ok); }
 
 /* A button a step has just added: three quick pulses, then nothing. */

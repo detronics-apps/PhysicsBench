@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.32.0
+
+### Objectives on steps 1 and 2
+
+Step 1 has an objective too — **Get the mass to move.** — met by a push or a starting velocity,
+with **F = m · a** behind the lightbulb. Step 2's reads **Get both masses to move, without
+pushing.**, with **F = G · m₁ · m₂ / r²**; a push still cannot meet it, because it also needs the
+gravitational pull. A met objective turns the card green, with "✓ Done", for four seconds before
+it is put away.
+
 ## 1.31.1
 
 ### A short objective
