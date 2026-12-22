@@ -1354,3 +1354,28 @@ test('step 5 is done by floating at rest, not by sinking', () => {
   assert.equal(done({ main, forces: [{ id: 'buoyancy', magnitude: 4 }] }), false);
   assert.equal(done({ main: { ...main, speed: 1 }, forces: [{ id: 'buoyancy', magnitude: 12 }] }), false);
 });
+
+test('bounce is shared by stiffness: the softer side decides', async () => {
+  const { restitutionPair, bounceOnFloor, pairBounce } = await import('../js/shapes.js');
+  // Equal stiffness and bounce gives that bounce back.
+  assert.ok(Math.abs(restitutionPair(0.6, 1e9, 0.6, 1e9) - 0.6) < 1e-12);
+  // Rubber bounces as rubber on any hard floor.
+  for (const floor of ['concrete', 'wood', 'steel', 'glass', 'ice']) {
+    assert.ok(Math.abs(bounceOnFloor('rubber', floor) - 0.85) < 0.01, floor);
+  }
+  // Steel rings on steel and thuds on wood.
+  assert.ok(bounceOnFloor('steel', 'steel') > bounceOnFloor('steel', 'wood') + 0.2);
+  // Clay is dead on anything; without stiffness it is the old geometric mean.
+  assert.ok(pairBounce('clay', 'steel') < 0.05);
+  assert.ok(Math.abs(restitutionPair(0.81, null, 0.25, 1e9) - 0.45) < 1e-12);
+});
+
+test('the floor material sets the bounce, not one value for every floor', () => {
+  const p = { ...defaults().bench, materialId: 'steel' };
+  const on = (surfaceMaterial) => build('friction', { ...p, surfaceMaterial }).world.ground;
+  assert.notEqual(on('wood').restitution, on('steel').restitution);
+  assert.ok(on('steel').stiffness > on('wood').stiffness);
+  const fixed = build('friction', { ...p, bounceMode: 'fixed', restitution: 0.4 }).world.ground;
+  assert.equal(fixed.restitution, 0.4);
+  assert.equal(fixed.stiffness, null);
+});

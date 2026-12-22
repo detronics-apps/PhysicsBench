@@ -409,14 +409,16 @@ export const ASSUMPTIONS = Object.fromEntries([
 
 export const APPROXIMATIONS = Object.fromEntries([
   entry(
-    'mean-restitution', 'approximation', 'Bounciness from the geometric mean',
-    'Each material carries how bouncy it is against something hard, and a '
-      + 'collision between two of them uses √(e₁·e₂).',
+    'mean-restitution', 'approximation', 'Bounciness shared by stiffness',
+    'Each material carries how bouncy it is against something rigid, e, and how '
+      + 'stiff it is, E. In an impact the softer side takes most of the squash, '
+      + 'in proportion to 1/E, and only what is squashed can lose energy: '
+      + '1 − e² = w₁(1 − e₁²) + w₂(1 − e₂²).',
     'The coefficient of restitution belongs to the pair, not to either object, '
-      + 'and there is no table of every pairing. The mean gets the important '
-      + 'behaviour right: anything paired with modelling clay is dead, because a '
-      + 'near-zero factor dominates the product however lively the other side '
-      + 'is — which is how a superball dropped into putty actually behaves.',
+      + 'and there is no table of every pairing. Sharing the loss by stiffness '
+      + 'gets the important behaviour right: a rubber ball bounces as rubber on '
+      + 'any hard floor, because the rubber does the squashing; a steel ball '
+      + 'rings on steel and thuds on wood, because the wood takes the dent.',
     'A measured value for a specific pair can differ from the mean by a good '
       + 'deal. Restitution also falls as the impact gets faster, so the same '
       + 'ball is measurably less bouncy thrown hard than dropped, and it varies '

@@ -692,8 +692,17 @@ export const categories = () => [...new Set(HOWTOS.map((h) => h.category))];
  */
 export const WHATS_NEW = {
   title: "What's new",
-  version: '1.32.0',
+  version: '1.33.0',
   body: [
+    ['Objectives on every step',
+      'Steps 3 to 6 have one too: bounce it past 1 m, slide it down the slope, make it float, hit '
+      + 'another object. Close one with its ✕.'],
+    ['Bounce depends on both materials',
+      'The softer side of an impact decides the bounce. Rubber bounces the same on any floor; '
+      + 'steel rings on steel and thuds on wood.'],
+    ['Friction and bounce table',
+      'The table button beside the floor material lists μ and e for every material on that floor. '
+      + 'The tilt is now at the top of the surface panel.'],
     ['Objectives on steps 1 and 2',
       'Step 1: get the mass to move. Step 2: get both masses to move, without pushing. The lightbulb '
       + 'shows the formula behind each, F = m · a and F = G · m₁ · m₂ / r², and the card turns '

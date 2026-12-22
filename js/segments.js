@@ -46,6 +46,7 @@ export function wall(spec = {}) {
     // Whether things bounce off it or grip it. One number per wall, so a scene
     // can mix a rubber bumper and a wooden ramp.
     restitution: clamp(spec.restitution ?? 0.3, 0, 1),
+    stiffness: spec.stiffness > 0 ? spec.stiffness : null,
     mu: Math.max(0, num(spec.mu, 0.6)),
     // What it is made of, so μ can be looked up for the pair touching it.
     material: spec.material ?? null,
@@ -236,6 +237,7 @@ export function contact(w, pos, radius, tolerance = 0) {
     mu: w.mu,
     material: w.material,
     restitution: w.restitution,
+    stiffness: w.stiffness,
   };
 }
 

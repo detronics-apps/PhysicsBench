@@ -743,47 +743,80 @@ export function dragComparison(shapeId, size) {
  * different mass" — and floating — possible to set up at all.
  */
 export const MATERIALS = [
-  { id: 'helium', label: 'Helium', density: 0.166, bounce: 0.1 },
-  { id: 'air', label: 'Air', density: 1.225, bounce: 0.1 },
-  { id: 'rubber', label: 'Rubber', density: 1100, bounce: 0.85 },
-  { id: 'polystyrene', label: 'Expanded polystyrene', density: 20, bounce: 0.25 },
-  { id: 'balsa', label: 'Balsa', density: 160, bounce: 0.35 },
-  { id: 'pine', label: 'Pine', density: 500, bounce: 0.5 },
-  { id: 'water', label: 'Water (ice)', density: 917, bounce: 0.4 },
-  { id: 'clay', label: 'Modelling clay', density: 1700, bounce: 0.02 },
-  { id: 'concrete', label: 'Concrete', density: 2400, bounce: 0.4 },
-  { id: 'glass', label: 'Glass', density: 2500, bounce: 0.85 },
-  { id: 'aluminium', label: 'Aluminium', density: 2700, bounce: 0.6 },
-  { id: 'steel', label: 'Steel', density: 7850, bounce: 0.75 },
-  { id: 'lead', label: 'Lead', density: 11340, bounce: 0.2 },
-  { id: 'osmium', label: 'Osmium', density: 22590, bounce: 0.6 },
+  { id: 'helium', label: 'Helium', density: 0.166, bounce: 0.1, stiffness: 1e6 },
+  { id: 'air', label: 'Air', density: 1.225, bounce: 0.1, stiffness: 1e6 },
+  { id: 'rubber', label: 'Rubber', density: 1100, bounce: 0.85, stiffness: 5e7 },
+  { id: 'polystyrene', label: 'Expanded polystyrene', density: 20, bounce: 0.25, stiffness: 5e6 },
+  { id: 'balsa', label: 'Balsa', density: 160, bounce: 0.35, stiffness: 3e9 },
+  { id: 'pine', label: 'Pine', density: 500, bounce: 0.5, stiffness: 1e10 },
+  { id: 'water', label: 'Water (ice)', density: 917, bounce: 0.4, stiffness: 9e9 },
+  { id: 'clay', label: 'Modelling clay', density: 1700, bounce: 0.02, stiffness: 1e6 },
+  { id: 'concrete', label: 'Concrete', density: 2400, bounce: 0.7, stiffness: 3e10 },
+  { id: 'glass', label: 'Glass', density: 2500, bounce: 0.85, stiffness: 7e10 },
+  { id: 'aluminium', label: 'Aluminium', density: 2700, bounce: 0.6, stiffness: 6.9e10 },
+  { id: 'steel', label: 'Steel', density: 7850, bounce: 0.75, stiffness: 2e11 },
+  { id: 'lead', label: 'Lead', density: 11340, bounce: 0.2, stiffness: 1.6e10 },
+  { id: 'osmium', label: 'Osmium', density: 22590, bounce: 0.6, stiffness: 5.6e11 },
 ];
 
 /**
- * How bouncy a collision between two materials is.
+ * How bouncy an impact between two materials is.
  *
- * The coefficient of restitution belongs to the *pair*, not to either object —
- * a rubber ball on concrete and the same ball on modelling clay behave nothing
- * alike, and neither number is a property the ball carries around with it. So
- * each material here has a bounciness against a hard, unyielding surface, and
- * the pair value is the geometric mean of the two.
+ * Each material carries two numbers: its bounce e against something perfectly
+ * rigid (what a drop onto a massive anvil measures, e = √(h₂/h₁)), and its
+ * stiffness E, Young's modulus. In an impact the two bodies squash like two
+ * springs in series, and the softer one takes most of the squash — each side's
+ * share goes as its compliance, 1/E. Only the squashed material can lose
+ * energy, so the pair loses
  *
- * That mean is a rule of thumb, not a law, and it is declared as an
- * approximation. What it does get right is the shape of the thing: pairing
- * anything with clay gives a dead collision, because a nearly zero factor
- * dominates the product however lively the other side is. That is exactly how
- * dropping a superball into putty behaves.
+ *   1 − e² = w₁(1 − e₁²) + w₂(1 − e₂²),   wᵢ = (1/Eᵢ) / (1/E₁ + 1/E₂)
  *
- * Two caveats the numbers cannot carry. Restitution falls as the impact gets
- * faster — the same ball is measurably less bouncy thrown hard than dropped —
- * and it depends on shape and temperature as well as material. These are the
- * low-speed, room-temperature figures.
+ * which is why a rubber ball bounces as rubber on concrete and on wood alike
+ * (the rubber does all the squashing), while a steel ball on wood thuds (the
+ * wood takes the dent) and rings on steel.
+ *
+ * A model, declared as one: real restitution also falls as the impact gets
+ * faster and depends on shape and temperature. These are low-speed,
+ * room-temperature figures. Without a stiffness on both sides — cannon shots
+ * with a custom bounce, the "one value" setting — it falls back to the
+ * geometric mean, which is what it was before.
  */
+export function restitutionPair(e1, E1, e2, E2) {
+  const a = Math.min(1, Math.max(0, e1 ?? 0.5));
+  const b = Math.min(1, Math.max(0, e2 ?? 0.5));
+  if (!(E1 > 0) || !(E2 > 0)) return Math.sqrt(a * b);
+  const w1 = (1 / E1) / (1 / E1 + 1 / E2);
+  const lost = w1 * (1 - a * a) + (1 - w1) * (1 - b * b);
+  return Math.sqrt(Math.min(1, Math.max(0, 1 - lost)));
+}
+
 export function pairBounce(aId, bId) {
   const a = materialById(aId);
   const b = materialById(bId);
-  const value = Math.sqrt(Math.max(0, a.bounce ?? 0.5) * Math.max(0, b.bounce ?? 0.5));
-  return Math.min(1, Math.max(0, value));
+  return restitutionPair(a.bounce, a.stiffness, b.bounce, b.stiffness);
+}
+
+/*
+ * What a floor, a wall or a planet is like to land on. Most are an object
+ * material already; asphalt is its own, and a planet with no material chosen
+ * is rock.
+ */
+const FLOOR_AS = { concrete: 'concrete', wood: 'pine', steel: 'steel', glass: 'glass', ice: 'water' };
+const FLOOR_OWN = {
+  asphalt: { bounce: 0.5, stiffness: 3e9 },
+  rock: { bounce: 0.75, stiffness: 5e10 },
+};
+export function floorBounce(surfaceId) {
+  if (FLOOR_OWN[surfaceId]) return FLOOR_OWN[surfaceId];
+  const m = FLOOR_AS[surfaceId] && MATERIALS.find((x) => x.id === FLOOR_AS[surfaceId]);
+  return m ? { bounce: m.bounce, stiffness: m.stiffness } : null;
+}
+
+/** An object of this material landing on that floor. */
+export function bounceOnFloor(materialId, surfaceId) {
+  const m = materialById(materialId);
+  const f = floorBounce(surfaceId);
+  return f ? restitutionPair(m.bounce, m.stiffness, f.bounce, f.stiffness) : null;
 }
 
 /** What that pairing is like, for the hint beside it. */

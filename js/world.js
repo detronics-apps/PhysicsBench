@@ -31,6 +31,7 @@ import { attractionVector, surfaceGravity } from './gravitation.js';
 import { substeps } from './integrator.js';
 import { collide1D } from './collide.js';
 import { G_STANDARD, C_LIGHT } from './constants.js';
+import { restitutionPair } from './shapes.js';
 
 /** A body counts as resting when it is this close to a surface. */
 const CONTACT_TOLERANCE = 1e-3;
@@ -144,6 +145,8 @@ export function body(spec = {}) {
     // Whatever the pointer or the keyboard is asking of this body, as a force.
     controlForce: spec.controlForce || ZERO,
     restitution: clamp01(spec.restitution ?? 0.5),
+    // Young's modulus: who takes the squash in an impact. Null, the old mean.
+    stiffness: spec.stiffness > 0 ? spec.stiffness : null,
     muS: Math.max(0, spec.muS ?? 0.4),
     /*
      * How hard it is to keep this thing rolling, if it is not the ground's
@@ -270,6 +273,7 @@ export function createWorld(spec = {}) {
       // not a smaller version of the same one.
       rolling: Math.max(0, spec.ground?.rolling ?? 0.01),
       restitution: clamp01(spec.ground?.restitution ?? 0.5),
+      stiffness: spec.ground?.stiffness > 0 ? spec.ground.stiffness : null,
     },
     bounds: spec.bounds === null ? null : {
       left: spec.bounds?.left ?? -1e6,
@@ -860,6 +864,7 @@ function fireCannons(world, bodies, t, events, ledger) {
       restitution: world.materialBounce && c.restitution !== undefined
         ? c.restitution
         : world.collisionRestitution,
+      stiffness: world.materialBounce ? c.stiffness : null,
       colour: 3,
       projectile: true,
       rolls: c.shapeId === 'sphere' || c.shapeId === 'cylinder',
@@ -906,7 +911,7 @@ function resolveGround(bodies, index, world, ledger, events) {
   let vel = b.vel;
 
   if (approach < 0) {
-    const e = combine(ground.restitution, b.restitution);
+    const e = restitutionPair(ground.restitution, ground.stiffness, b.restitution, b.stiffness);
     const normalPart = scale(n, approach);
     const tangentPart = sub(b.vel, normalPart);
 
@@ -973,7 +978,7 @@ function resolveWalls(bodies, index, world, ledger, events) {
     let vel = b.vel;
 
     if (approach < 0) {
-      const e = combine(hit.restitution, b.restitution);
+      const e = restitutionPair(hit.restitution, hit.stiffness, b.restitution, b.stiffness);
       const normalPart = scale(hit.normal, approach);
       const tangentPart = sub(b.vel, normalPart);
       if (Math.abs(approach) > BOUNCE_THRESHOLD) {
@@ -1156,7 +1161,7 @@ function resolvePairs(bodies, world, ledger, events) {
        * mean, and it is the same one two surfaces already use for friction.
        */
       const pairE = world.materialBounce
-        ? combine(a.restitution, b.restitution)
+        ? restitutionPair(a.restitution, a.stiffness, b.restitution, b.stiffness)
         : world.collisionRestitution;
       const e = Math.abs(approach) > BOUNCE_THRESHOLD ? pairE : 0;
       const ua = dot(a.vel, n);

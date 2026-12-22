@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.33.0
+
+### Objectives on every step
+
+- **Step 3:** Bounce it higher than 1 m. (h₂ = e² · h₁). Raise the drop or change the material.
+- **Step 4:** Make it slide down the slope on its own. (tan θ = μₛ)
+- **Step 5:** Make it float. (F_b = ρ · V · g)
+- **Step 6:** Hit another object with it. (m₁v₁ + m₂v₂ = m₁v₁′ + m₂v₂′). Only a hit you sent it
+  into counts: a push, a starting speed or the controls.
+
+The objective card has a ✕ that puts it away for that step. Going from step 1 to step 2 for the
+first time sets the push, its duration and the starting speed to 0.
+
+### Bounce depends on both materials
+
+Each material has its own bounce against something rigid and its stiffness. In an impact the
+softer side takes most of the squash, and only what is squashed loses energy:
+1 − e² = w₁(1 − e₁²) + w₂(1 − e₂²), with each side's share going as 1/E. A rubber ball bounces
+the same on any hard floor; a steel ball rings on steel and thuds on wood or ice. The floor, the
+planet (rock until a material is chosen) and walls all bounce by their material.
+
+### Friction and bounce table
+
+A table button beside the floor's material lists μs, μk and e on that floor for every solid
+material, with the ones on the bench in bold. The tilt now sits at the top of the surface panel.
+
 ## 1.32.0
 
 ### Objectives on steps 1 and 2

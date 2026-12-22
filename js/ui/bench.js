@@ -31,7 +31,7 @@ import { collisionsOn, collisionsForced } from '../stages.js';
 import { buoyantMass } from '../forces.js';
 import {
   SHAPES, MATERIALS, describe as describeObject, sizeFor, dragComparison, floats,
-  typicalFor, contactKind, materialById, pairBounce, describeBounce,
+  typicalFor, contactKind, materialById, pairBounce, describeBounce, bounceOnFloor,
 } from '../shapes.js';
 import { MAX_CANNONS, PRINT_PARTS, UNDERFOOT_LIQUIDS } from '../state.js';
 import { FLUIDS, fluidById, drag as fluidDrag, terminalSpeed, atmosphereAt } from '../drag.js';
@@ -681,8 +681,10 @@ function surfaceSection(ctx, object) {
   const own = floorFriction(p, p.materialId);
 
   return section('The surface', [
-    underfootField(ctx, object),
+    // First: the tilt is what this step is about, and it stays put however
+    // long the material list and its table below grow.
     showTilt ? tiltField(ctx) : null,
+    underfootField(ctx, object),
     showTilt && at('advanced') ? el('div', { class: 'dims' }, [
       el('dt', { text: 'Weight' }),
       el('dd', { text: `${fmtFixed(weight, 2)} N` }),
@@ -800,8 +802,8 @@ function underfootField(ctx, object) {
   if (table) table.hidden = !pairsOpen;
   const toggle = custom ? null : el('button', {
     class: 'pairs__btn', type: 'button', 'data-field': 'surfaceMaterial:pairs',
-    title: 'Friction against this floor, for every material',
-    'aria-label': 'Friction against this floor, for every material',
+    title: 'Friction and bounce on this floor, for every material',
+    'aria-label': 'Friction and bounce on this floor, for every material',
     'aria-expanded': String(pairsOpen),
     on: {
       click: (event) => {
@@ -859,18 +861,20 @@ function pairsTable(ctx) {
     const cell = (v) => el('td', { class: mu.measured ? null : 'is-estimated', text: fmtFixed(v, 2) });
     return el('tr', { class: here.has(m.id) ? 'is-here' : null }, [
       el('td', { text: m.label }), cell(mu.muS), cell(mu.muK),
+      el('td', { text: fmtFixed(bounceOnFloor(m.id, p.surfaceMaterial) ?? 0, 2) }),
     ]);
   });
   return el('div', { class: 'pairs-wrap', 'data-field': 'surfaceMaterial:table' }, [
     el('table', { class: 'pairs' }, [
       el('thead', {}, el('tr', {}, [
         el('th', { text: `On ${floor.label.toLowerCase()}` }), el('th', { text: 'μs' }), el('th', { text: 'μk' }),
+        el('th', { text: 'e', title: 'Bounce: speed after an impact over speed before' }),
       ])),
       el('tbody', {}, rows),
     ]),
     el('p', {
       class: 'pairs__note',
-      text: `Bold: on the bench now.${estimated ? ' Italic: estimated — no published figure for that pair.' : ''}`,
+      text: `e: bounce. Bold: on the bench now.${estimated ? ' Italic: μ estimated — no published figure for that pair.' : ''}`,
     }),
   ]);
 }

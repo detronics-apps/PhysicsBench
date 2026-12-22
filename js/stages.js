@@ -34,7 +34,7 @@ import { vec } from './vec.js';
 import { createWorld } from './world.js';
 import { disclosure, equations } from './models.js';
 import {
-  describe as describeObject, shapeById, materialById, floats, rollsOn, pairBounce,
+  describe as describeObject, shapeById, materialById, floats, rollsOn, pairBounce, floorBounce,
 } from './shapes.js';
 import { matchSurface, rollingFor, floorFriction, surfaceMaterialById } from './friction.js';
 import { fluidById } from './drag.js';
@@ -286,6 +286,27 @@ export const stageIndex = (id) => Math.max(0, STAGES.findIndex((s) => s.id === i
  * order is the order they are introduced, which is also roughly the order of
  * how much they explain.
  */
+
+/*
+ * What landing on the floor or the planet is like: its own bounce and its
+ * stiffness, so the softer side of an impact decides how much is lost. The
+ * material picked for it once materials are on offer; rock before that. With
+ * one bounce for everything, or a custom μ, it is the one value.
+ */
+function landingOn(p, f) {
+  if (p.bounceMode === 'fixed' || p.surfaceMaterial === 'custom') {
+    return { restitution: p.restitution, stiffness: null };
+  }
+  const floor = floorBounce(f.has('friction') ? p.surfaceMaterial : 'rock');
+  return { restitution: floor.bounce, stiffness: floor.stiffness };
+}
+
+/* A wall made of something bounces as that material does. */
+function wallBounce(p, w) {
+  const m = p.bounceMode !== 'fixed' && w.material ? floorBounce(w.material) : null;
+  return m ? { ...w, restitution: m.bounce, stiffness: m.stiffness } : w;
+}
+
 export function equationsAt(stageId) {
   const f = featuresAt(stageId);
   const out = [];
@@ -554,6 +575,7 @@ function bodyFor(spec, p, f, { space, surfaceRest, hasGround }) {
     restitution: p.bounceMode === 'fixed'
       ? p.restitution
       : materialById(spec.materialId).bounce ?? p.restitution,
+    stiffness: p.bounceMode === 'fixed' ? null : materialById(spec.materialId).stiffness,
     muS: f.has('friction') ? p.muS : 0,
     muK: f.has('friction') ? p.muK : 0,
     // With friction on, μ comes from this object's material against what it
@@ -652,6 +674,7 @@ export function build(stageId, p) {
       pos: vec(0, -p.planetRadius),
       fixed: true,
       colour: 1,
+      ...landingOn(p, f),
     });
   } else if (f.has('second-mass') && !f.has('ground')) {
     const other = describeObject({ shapeId: 'sphere', size: p.otherSize, mass: p.otherMass });
@@ -672,7 +695,7 @@ export function build(stageId, p) {
     });
   }
 
-  const walls = f.has('obstacles') ? (p.walls || []).filter(isRealWall).slice(0, MAX_WALLS).map(makeWall) : [];
+  const walls = f.has('obstacles') ? (p.walls || []).filter(isRealWall).slice(0, MAX_WALLS).map((w) => makeWall(wallBounce(p, w))) : [];
   const cannons = f.has('obstacles')
     ? (p.cannons || []).slice(0, 6).map((c) => ({
       ...c,
@@ -680,6 +703,7 @@ export function build(stageId, p) {
       restitution: p.bounceMode === 'fixed'
         ? p.restitution
         : materialById(c.materialId).bounce ?? p.restitution,
+      stiffness: p.bounceMode === 'fixed' ? null : materialById(c.materialId).stiffness,
     }))
     : [];
 
@@ -715,7 +739,7 @@ export function build(stageId, p) {
         material: p.surfaceMaterial === 'custom' ? null : p.surfaceMaterial,
         // Drawn in its material's tone only once materials are on offer.
         tint: f.has('friction') && p.surfaceMaterial !== 'custom' ? p.surfaceMaterial : null,
-        restitution: p.restitution,
+        ...landingOn(p, f),
       }
       : null,
     walls,
@@ -901,6 +925,7 @@ export function applyLive(world, p, features, { stageId } = {}) {
       rolls: fresh.rolls,
       label: fresh.label,
       restitution: fresh.restitution,
+      stiffness: fresh.stiffness,
       materialId: fresh.materialId,
       muS: fresh.muS,
       muK: fresh.muK,
@@ -940,10 +965,10 @@ export function applyLive(world, p, features, { stageId } = {}) {
         material: p.surfaceMaterial === 'custom' ? null : p.surfaceMaterial,
         // Drawn in its material's tone only once materials are on offer.
         tint: f.has('friction') && p.surfaceMaterial !== 'custom' ? p.surfaceMaterial : null,
-        restitution: p.restitution,
+        ...landingOn(p, f),
       }
       : null,
-    walls: f.has('obstacles') ? (p.walls || []).filter(isRealWall).slice(0, MAX_WALLS).map(makeWall) : [],
+    walls: f.has('obstacles') ? (p.walls || []).filter(isRealWall).slice(0, MAX_WALLS).map((w) => makeWall(wallBounce(p, w))) : [],
     // Cannons keep their own firing count, which lives on the world rather than
     // in the parameters — otherwise editing a cannon's angle would make it fire
     // its whole backlog at once.
@@ -1073,7 +1098,8 @@ function discloseFor(stageId, p, { object, planet, fluid, gravityMode, space, wa
       label: 'Coefficient of restitution',
       value: p.bounceMode === 'fixed'
         ? String(p.restitution)
-        : `from the materials — ${fmtFixed(pairBounce(p.materialId, p.materialId), 2)} for two of these`,
+        : `from the materials — ${fmtFixed(pairBounce(p.materialId, p.materialId), 2)} for two of these, `
+          + 'shared by how stiff each side is',
       note: 'Separation speed divided by approach speed. e = 1 conserves kinetic '
         + 'energy as well as momentum; e = 0 means the objects move off together. '
         + 'It belongs to the pair that meets, not to either object on its own.',
