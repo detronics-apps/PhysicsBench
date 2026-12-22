@@ -2472,3 +2472,29 @@ html[data-layout='interactive'][data-page='bench'] #stage .scene__sag { display:
 .guide__fold > .guide__summary .guide__heading { margin: 0; }
 .guide__fold > .guide__summary:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; border-radius: var(--radius-sm, 6px); }
 @media (prefers-reduced-motion: reduce) { .guide__fold > .guide__summary::before { transition: none; } }
+
+/* The step's objective, under the menu and the ✕. */
+.objective {
+  position: absolute; right: 0; top: calc(44px + var(--space-2));
+  max-width: min(240px, 60vw);
+  display: flex; flex-direction: column; gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  pointer-events: auto;
+  font-size: 13px; line-height: 1.35; color: var(--text);
+}
+.objective__label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-strong); }
+.objective.is-met { border-color: var(--ok); }
+.objective.is-met .objective__label { color: var(--ok); }
+
+/* A button a step has just added: three quick pulses, then nothing. */
+@keyframes flash-new {
+  0%, 33.3%, 66.6%, 100% { box-shadow: 0 0 0 0 transparent; }
+  16.6%, 50%, 83.3% { box-shadow: 0 0 0 4px var(--accent-strong); }
+}
+.is-new { animation: flash-new 1.8s ease-in-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .is-new { animation: none; outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+}

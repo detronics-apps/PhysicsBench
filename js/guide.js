@@ -686,8 +686,14 @@ export const categories = () => [...new Set(HOWTOS.map((h) => h.category))];
  */
 export const WHATS_NEW = {
   title: "What's new",
-  version: '1.28.0',
+  version: '1.29.0',
   body: [
+    ['An objective on step 2',
+      'Full screen, step 2 says what to do at the top right: make both masses heavier until they '
+      + 'start to move towards each other. It ticks when gravity does it.'],
+    ['New buttons flash',
+      'Each step flashes the buttons it adds — the globe, the words by the line, the controller — '
+      + 'so you can see what has arrived.'],
     ['You can see what things are made of',
       'The ground, a liquid underfoot and every wall carry a faint tone of their material: wood '
       + 'a little browner, steel bluer, ice paler, water blue, honey amber.'],

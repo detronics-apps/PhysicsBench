@@ -80,7 +80,7 @@ import { cannonName } from './ui/bench.js';
 
 /** Bumped on every release. Read it before debugging anything: a stale cache
  *  serving yesterday's build has cost more time here than any actual bug. */
-export const APP_VERSION = '1.28.0';
+export const APP_VERSION = '1.29.0';
 
 const dom = {};
 let sim = { scenario: null, world: null, recorder: createRecorder(), key: '' };
@@ -1771,6 +1771,7 @@ export function render({ controls = true } = {}) {
       leave: () => setLayout('page'),
       controlItems: controlItems(),
       canGrow: !growth && !!sim.scenario?.features?.has('second-mass') && !sim.scenario.features.has('planet'),
+      goal: stageGoal(),
       growPlanet,
       openSheet: openSheetAt,
       closeSheet: () => { setSheet(null); render(); },
@@ -3532,6 +3533,21 @@ export function noteMoment(kind, what) {
  * never read, and the sentence on it is the entire reason it exists.
  */
 let lastCheck = 0;
+/*
+ * When each step's objective was met, this session. Shown with a tick for a
+ * few seconds after, then put away.
+ */
+const goalsMet = new Map();
+const GOAL_TICK_MS = 4000;
+
+function stageGoal() {
+  const stage = stageById(state.stage);
+  if (!stage?.goal) return null;
+  const met = goalsMet.get(stage.id);
+  if (met !== undefined && performance.now() - met > GOAL_TICK_MS) return null;
+  return { text: stage.goal, met: met !== undefined };
+}
+
 function checkAchievements(force = false) {
   const now = performance.now();
   /*
@@ -3572,6 +3588,11 @@ function checkAchievements(force = false) {
     let started = false;
     try { started = !!stage.done(snap); } catch { started = false; }
     if (started) dismissBanner(`hint:${state.stage}`);
+    if (started && stage.goal && !goalsMet.has(stage.id)) {
+      goalsMet.set(stage.id, performance.now());
+      render();
+      setTimeout(render, GOAL_TICK_MS + 50);
+    }
   }
 
   if (!found.length) return;

@@ -416,6 +416,18 @@ export function stageFurniture({ state, actions }) {
     height,
     el('div', { class: 'stage-ui__cluster stage-ui__cluster--tr' }, [menu, leave]),
     /*
+     * What this step is asking for, under the menu and the ✕, until it is
+     * done — then a tick for a moment, and gone.
+     */
+    actions.goal ? el('div', {
+      class: `objective${actions.goal.met ? ' is-met' : ''}`,
+      'data-field': `objective:${state.stage}`,
+      role: 'status',
+    }, [
+      el('span', { class: 'objective__label', text: actions.goal.met ? '✓ Done' : 'Objective' }),
+      el('span', { class: 'objective__text', text: actions.goal.text }),
+    ]) : null,
+    /*
      * Delete, top centre, and only while something that can go is selected.
      *
      * Not on the object and not among its satellites: a destructive button
@@ -593,6 +605,33 @@ export function setSheet(target) { openSheet = target; }
  * they are. The reader is mid-sentence; nothing else on screen needs saying
  * badly enough to interrupt them.
  */
+/*
+ * When each button was first on screen, so the ones a step adds can flash.
+ *
+ * The overlay is rebuilt on every render, so a class added once would be
+ * gone a frame later. Instead each render looks up how long the button has
+ * been there and starts the animation that far in. Everything on screen the
+ * first time the overlay draws counts as old: flashing the whole interface
+ * on arrival would point at nothing.
+ */
+let firstSeen = null;
+const FLASH_MS = 1800;
+
+function markNew(nodes) {
+  const now = performance.now();
+  const arriving = !firstSeen;
+  if (arriving) firstSeen = new Map();
+  for (const node of nodes) {
+    const key = node.dataset.field;
+    if (!key) continue;
+    if (!firstSeen.has(key)) firstSeen.set(key, arriving ? -Infinity : now);
+    const age = now - firstSeen.get(key);
+    const fresh = age < FLASH_MS;
+    node.classList.toggle('is-new', fresh);
+    node.style.animationDelay = fresh ? `-${Math.round(age)}ms` : '';
+  }
+}
+
 export function renderStageUI(host, spec) {
   if (!host) return;
 
@@ -625,6 +664,9 @@ export function renderStageUI(host, spec) {
   for (const node of stageFurniture(spec)) host.appendChild(node);
   for (const node of edges) host.appendChild(node);
   host.appendChild(satellites(spec.actions));
+  // The delete button is excluded: it comes and goes with every selection.
+  markNew(host.querySelectorAll('.stage-ui__cluster:not(.stage-ui__cluster--tc) > .corner__btn, '
+    + '.stage-ui__cluster:not(.stage-ui__cluster--tc) > .corner > .corner__btn, .stage-ui__view > .corner__btn, .objective'));
   if (keepHeight) host.querySelector('.readout-height')?.replaceWith(keepHeight);
 
   if (keep) {
@@ -727,6 +769,7 @@ export function renderEdgeWords(host, spec) {
   };
   word('above', m?.above, 'Click to change what the air is made of', spec.openAir);
   word('below', m?.below, 'Click to change what the ground is made of', spec.openGround);
+  markNew(host.querySelectorAll('.edge-word'));
 
   const h = spec.horizon;
   let box = host.querySelector('.edge-sag');

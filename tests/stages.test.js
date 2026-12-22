@@ -1310,3 +1310,15 @@ test('the ground is drawn in its material only once materials are on offer', asy
   assert.equal(build('friction', { ...P, surfaceMaterial: 'custom' }).world.ground.tint, null);
   assert.equal(build('fluid', { ...P, surfaceFluidId: 'honey' }).world.env.surfaceFluid.id, 'honey');
 });
+
+test('step 2 is done when gravity visibly closes the gap, not by a push', () => {
+  const done = stageById('two-masses').done;
+  const at = (mass, otherMass, vx) => ({
+    main: { pos: { x: 0, y: 0 }, vel: { x: vx, y: 0 }, mass },
+    other: { pos: { x: 10, y: 0 }, vel: { x: 0, y: 0 }, mass: otherMass },
+  });
+  assert.equal(done(at(1, 1e6, 0.5)), false, 'pushed together, but the pull is far too weak to be it');
+  assert.equal(done(at(1, 1e13, 0)), false, 'heavy enough, but not moving yet');
+  assert.equal(done(at(1, 1e13, 0.2)), true);
+  assert.equal(done(at(1, 1e13, -0.2)), false, 'moving apart is not it');
+});

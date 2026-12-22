@@ -42,6 +42,7 @@ import { describeWorld, uniformFieldValid, everydayComparison } from './gravitat
 import { isRealWall, wall as makeWall, MAX_WALLS } from './segments.js';
 import { facing } from './orient.js';
 import { fmtFixed, fmtTonnes } from './format.js';
+import { G } from './constants.js';
 
 /** How many objects one scene may hold, cannon shots included. */
 export const MAX_OBJECTS = 10;
@@ -107,8 +108,22 @@ export const STAGES = [
      * masses never happens, so the hint stays until the reader makes them
      * absurd, which is the thing it is asking for.
      */
-    done: ({ main, other }) => !!main && !!other
-      && Math.abs(main.pos.x - other.pos.x) < 3.5,
+    /*
+     * Finished when they are visibly closing on each other, and gravity is
+     * what is doing it. The closing speed alone could be a push; the pull
+     * alone could be on a paused bench. Together they can only be the masses.
+     */
+    done: ({ main, other }) => {
+      if (!main || !other) return false;
+      const dx = other.pos.x - main.pos.x;
+      const dy = other.pos.y - main.pos.y;
+      const gap = Math.hypot(dx, dy) || 1;
+      const closing = (((main.vel?.x ?? 0) - (other.vel?.x ?? 0)) * dx
+        + ((main.vel?.y ?? 0) - (other.vel?.y ?? 0)) * dy) / gap;
+      const pull = (G * ((main.mass ?? 0) + (other.mass ?? 0))) / (gap * gap);
+      return closing > 0.1 && pull > 0.01;
+    },
+    goal: 'Make both masses heavier until they start to move towards each other.',
     hint: 'Gravity between everyday objects is far too weak to see, so stop '
       + 'being reasonable about it. Wind both masses up — further than '
       + 'anything real — and keep going until the two of them visibly start '

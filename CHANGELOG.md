@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.29.0
+
+### An objective on step 2
+
+In interactive mode, step 2 shows its objective under the menu and the ✕: make both masses
+heavier until they start to move towards each other. It turns into a tick when they are closing
+at more than 10 cm/s with a gravitational pull above 0.01 m/s² — so a push cannot finish it —
+and is put away four seconds later. The old completion test (centres within 3.5 m) could not be
+met with the 8.6 m boulder, so the step's hint banner never closed either; both use the new test.
+
+### New buttons flash
+
+When a step adds a button — the + and the globe on step 2, the word under the line on step 4,
+the word above it on step 5, the controller on step 6 — it pulses three times. Nothing flashes
+the first time the overlay draws, and the delete button, which comes and goes with every
+selection, never does. With reduced motion it is a steady outline instead.
+
 ## 1.28.0
 
 ### You can see what things are made of
