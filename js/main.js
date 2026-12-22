@@ -80,7 +80,7 @@ import { cannonName } from './ui/bench.js';
 
 /** Bumped on every release. Read it before debugging anything: a stale cache
  *  serving yesterday's build has cost more time here than any actual bug. */
-export const APP_VERSION = '1.33.0';
+export const APP_VERSION = '1.33.1';
 
 const dom = {};
 let sim = { scenario: null, world: null, recorder: createRecorder(), key: '' };
@@ -2961,7 +2961,7 @@ function sayZoom(text) {
 function viewWidthSaid() {
   const cam = sceneCamera(shownWorld(), 'main', state.view);
   const metres = VIEW_W / cam.scale;
-  return `${fmtLength(metres)} across`;
+  return `${fmtDistance(metres)} across`;
 }
 
 function pullPreview() {

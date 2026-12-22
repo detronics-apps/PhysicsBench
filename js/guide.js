@@ -692,8 +692,14 @@ export const categories = () => [...new Set(HOWTOS.map((h) => h.category))];
  */
 export const WHATS_NEW = {
   title: "What's new",
-  version: '1.33.0',
+  version: '1.33.1',
   body: [
+    ['Home follows',
+      'Press Home once to fit the object, again to keep the camera on it. Press it again to stop.'],
+    ['Growing the planet, in view',
+      'The camera follows the second mass round, pulls back as it grows, then comes back to the object.'],
+    ['Mass units',
+      'Pick a unit and the number in the box is in that unit: 100 with thousand t is 100,000 t.'],
     ['Objectives on every step',
       'Steps 3 to 6 have one too: bounce it past 1 m, slide it down the slope, make it float, hit '
       + 'another object. Close one with its ✕.'],

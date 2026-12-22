@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.33.1
+
+- **Home follows.** The first press fits the object on screen; the second keeps the camera on it,
+  at that zoom, until Home is pressed again. Zooming while following keeps following.
+- **Growing the planet.** The camera follows the second mass as it swings underneath, pulls back
+  from there as it grows, and comes back in to the object at its own scale. Step 3 opens, and
+  resets, on the object with the surface near the bottom of the screen.
+- **The mass unit.** Picking a unit says what the number in the box is in: 100 with "thousand t"
+  is 100,000 t. A box being typed in is no longer disturbed by the screen redrawing. Masses on the
+  drawing read in the same units as the box.
+- **Step 2's objective** is met when gravity draws the two together at all, or they touch — the
+  big one need not visibly move.
+- **Dragging the object on step 3** before pressing Play sets its drop height, up to 100,000 km.
+- The view width after a zoom shows at the bottom of the drawing, rounded.
+
 ## 1.33.0
 
 ### Objectives on every step

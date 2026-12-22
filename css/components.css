@@ -2150,10 +2150,12 @@ html[data-layout='interactive'][data-page='bench'] .stage-wrap {
 .satellite--handle.is-held { cursor: grabbing; background: var(--accent-strong); color: var(--panel); }
 
 /* What the view is doing, said for a moment over the drawing. */
+/* How wide the view is, said for a moment after a zoom — at the bottom,
+   clear of the object in the middle. */
 .zoom-said {
   position: absolute;
-  top: 50%; left: 50%;
-  transform: translate(-50%, -50%);
+  bottom: var(--space-3); left: 50%;
+  transform: translateX(-50%);
   padding: var(--space-2) var(--space-3);
   border-radius: 999px;
   background: color-mix(in srgb, var(--text) 80%, transparent);
