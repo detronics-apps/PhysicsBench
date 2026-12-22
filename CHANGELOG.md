@@ -1,5 +1,70 @@
 # Changelog
 
+## 1.27.0
+
+### Solid, fluid or nothing underfoot
+
+"What the world is made of" is two choices: first **Solid**, **Fluid** or **Vacuum**, then which
+one. Solid is a floor made of a material, with friction worked out per object. Fluid is water,
+honey, glycerol or oil: no floor and no friction, so buoyancy in the fluid above and the fluid
+below can be compared. Vacuum takes the planet away; tapping the background offers the same
+choice to bring it back. Solids appear from step 4, fluids from step 5.
+
+The **tilt** lives in the surface panel, where tapping the ground finds it, snaps to level near
+the middle, and has a **Level** button. It is hidden when the world underfoot is a liquid.
+
+### The words by the line are buttons
+
+From step 4 the word under the surface line names what the ground is made of — **Wood ▾** — and
+from step 5 the word above names the air. The ▾ says it can be changed, a hover says how, and a
+tap opens the panel. They follow the line as the view moves.
+
+### The sag, and the small print
+
+The planet's surface line and its label are drawn over the grid rather than under it. The long
+"radius …, sag across this view …" sentence is a chip, **Earth · sag 1.32 µm**, that explains
+itself when tapped. It, the words by the line and "grid: 1 m" sit in one column 12 px from the
+edge, sized in screen pixels, so they line up on a phone and on a desktop. The sag picks sensible
+units (mm, µm, nm).
+
+### Grow a planet from a boulder
+
+Step 2 has a **globe button** beside the +. The second mass starts at **1,000 tonnes**, 8.6 m
+across (rock), 10 m away. The growth takes about eight seconds — a second and a half to swing
+underneath, then a steady six and a half, every tenfold step taking the same time — with the mass
+counting up in tonnes ("35.3 million t", "2.79 × 10¹⁷ t") and the radius in metres and kilometres.
+
+### Steering on a phone
+
+The playground has a **controller button** beside the +. On a computer it offers the arrow keys;
+on a phone, a nearly see-through **joystick** for the left or right hand, in the bottom corner,
+moved in clear of the view buttons. It steers in proportion to how far it is pushed. The hand is
+remembered on the device and kept out of share links.
+
+### The guide
+
+New tasks for full screen, growing a planet, tilting the ground, taking the planet away and the
+joystick; friction, fluids and driving rewritten to how the bench works. On the page its four
+sections fold to their headings, and a search opens the ones with matches.
+
+## 1.26.0
+
+### Friction comes from both materials
+
+A friction coefficient belongs to a pair of materials — "steel on steel, 0.74" names both sides of
+the contact. The floor has a material of its own (asphalt, dry concrete, wood, steel, glass or
+ice), every wall has one, and every object has one. μ is looked up for the pair actually touching,
+so a rubber ball and a steel block on the same steel floor slide differently.
+
+Pairs with a published figure use it. Pairs nobody publishes — lead on asphalt, polystyrene on
+ice — get an estimate from the two materials, marked *estimated*: there is no law that builds a
+pair's μ from its parts. The surface panel lists μ for each material on the bench. Advanced keeps
+**Custom μ**, with its two sliders.
+
+Saves and links from before keep exactly the friction they had: a bench with μ but no material
+opens as Custom μ, and an old wall keeps its own μ ("As saved") until a material is chosen. The
+rover level is pinned to the numbers it was tuned against. New benches and new walls are wood.
+
 ## 1.25.0
 
 ### Above the line, and below it

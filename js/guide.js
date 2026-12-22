@@ -146,6 +146,19 @@ export const HOWTOS = [
     ],
   },
   {
+    id: 'interactive',
+    title: 'Use the bench full screen',
+    category: 'Getting going',
+    steps: [
+      'Choose "Interactive" in the layout chips. On a phone it opens that way.',
+      'Tap a thing to change it: an object, the ground, the air, a wall, a cannon.',
+      'The words beside the surface line, such as "Air ▾" and "Wood ▾", open what is above and below it.',
+      'The buttons on the right pan, zoom in, zoom out and fit everything back on screen. '
+        + 'Double-tap the background to fit, or pinch to zoom.',
+      'The ✕ at the top right goes back to the page.',
+    ],
+  },
+  {
     id: 'make-it-heavier',
     title: 'Change the mass, or what the object is made of',
     category: 'The object',
@@ -173,10 +186,21 @@ export const HOWTOS = [
     category: 'Gravity',
     steps: [
       'Go to step 3, "Grow it into a planet".',
-      'Open "The world it is on" and choose a world — Earth, the Moon, Mars.',
-      'Set how high it starts with the placement slider.',
+      'Open "The world it is on" — or tap the planet — and choose a world: Earth, the Moon, Mars.',
+      'Set how high it starts with the placement slider, or type it in the Height box.',
       'Press Play and watch the height fall and the speed climb.',
       'Change the world and drop it again: the same object, a different acceleration.',
+    ],
+  },
+  {
+    id: 'grow-planet',
+    title: 'Grow a mass into a planet',
+    category: 'Gravity',
+    steps: [
+      'Go to step 2, "A second mass". The second mass is a thousand-tonne boulder.',
+      'Press the globe button next to the + at the top left, or "Make it a planet" in the second mass\'s panel.',
+      'It swings round underneath, then grows for six and a half seconds. Its mass counts up in tonnes, and the gravity at its surface is shown as it grows.',
+      'The object above it never moves or changes size. Only the mass under it changes, and the same G·m₁·m₂/r² does all of it.',
     ],
   },
   {
@@ -184,10 +208,24 @@ export const HOWTOS = [
     title: 'Make it slide, or make it grip',
     category: 'Friction',
     steps: [
-      'Go to step 4, "Friction". There is a floor now.',
-      'Open "The surface" and pick one — ice, wood, rubber.',
-      'Push the object along and watch how far it travels before it stops.',
-      'The energy it loses does not vanish: at Advanced, "Gone to heat" counts it.',
+      'Go to step 4, "Friction". There is a floor.',
+      'Tap the ground, or the word under the surface line (such as "Wood ▾"), or open "The surface".',
+      'Under "What the world is made of" choose Solid, then a material: asphalt, dry concrete, wood, steel, glass or ice.',
+      'Each object grips the floor by its own material, because friction belongs to the pair touching. The panel lists μ for every material on the bench.',
+      'Pairs nobody has published a figure for are marked "estimated".',
+      'Push the object along and watch how far it travels before it stops. At Advanced, "Gone to heat" counts the energy it loses.',
+      'At Advanced, "Custom μ" lets you set your own coefficients, the same for everything.',
+    ],
+  },
+  {
+    id: 'tilt',
+    title: 'Tilt the ground into a slope',
+    category: 'Friction',
+    steps: [
+      'From step 4, tap the ground or open "The surface".',
+      'Drag "Tilt". A positive angle rises to the right, so downhill is to the left.',
+      'It snaps to level near the middle, and "Level" makes it flat in one press.',
+      'There is no tilt when the world underfoot is a fluid: a liquid has no slope.',
     ],
   },
   {
@@ -206,13 +244,13 @@ export const HOWTOS = [
     category: 'Fluids',
     steps: [
       'Go to step 5, "Fluids and objects".',
-      'Open "The fluid it moves through". Leave the fluid as air.',
-      'Change "What the world is made of" from solid ground to water.',
-      'The floor moves down: three and a half metres of water, with a bed under it.',
-      'Set a drop height and press Play. The object falls through the air, hits '
-        + 'the water, and settles where its own density puts it.',
+      'Tap below the surface line, or open "The surface".',
+      'Set "What the world is made of" to Fluid, then choose water, honey, glycerol or oil.',
+      'The floor moves down: three and a half metres of liquid, with a bed under it.',
+      'Set a drop height and press Play. The object falls through the fluid above, '
+        + 'hits the liquid, and settles where its own density puts it.',
       'A ball half as dense as the liquid floats half submerged — try balsa, '
-        + 'pine and steel and compare.',
+        + 'pine and steel and compare. Change the fluid above too, and compare any two.',
     ],
   },
   {
@@ -224,6 +262,16 @@ export const HOWTOS = [
       'Open "The fluid it moves through" and choose one.',
       'Watch the drag arrow grow with speed, and the object settle at a terminal speed.',
       'A light object in honey barely moves; the same object in vacuum never slows at all.',
+    ],
+  },
+  {
+    id: 'vacuum',
+    title: 'Take the planet away',
+    category: 'Gravity',
+    steps: [
+      'From step 4, tap the ground or open "The surface".',
+      'Set "What the world is made of" to Vacuum. The planet goes: no floor and no gravity.',
+      'To bring it back, tap the background and choose Solid or Fluid.',
     ],
   },
   {
@@ -252,9 +300,12 @@ export const HOWTOS = [
     category: 'Playground',
     steps: [
       'Go to step 6, "Playground".',
-      'Open "Take the controls" and choose how the keys should push it.',
-      'Click the drawing once to hand the arrow keys to the object rather than the page.',
-      'Hold an arrow key, or W A S D.',
+      'Press the controller button next to the + at the top left, or open "Take the controls".',
+      'On a computer choose the arrow keys, click the drawing once to hand them to the object, '
+        + 'then hold an arrow key or W A S D.',
+      'On a phone choose the joystick for your left or right hand. Drag the knob the way you '
+        + 'want to go — the further you push, the harder it thrusts.',
+      'Or choose "Follow my finger" and press and hold where you want it to go.',
     ],
   },
   {
@@ -263,8 +314,9 @@ export const HOWTOS = [
     category: 'Playground',
     steps: [
       'Go to step 6, "Playground".',
-      'Open "Walls and obstacles" and arm the wall tool.',
+      'Press the + and choose "Draw a wall", or open "Walls and obstacles".',
       'Drag on the drawing to lay a wall down; the curved tool lays an arc.',
+      'Each wall has a material under "Made of", and things grip it by their own material against it.',
       'Drop an object above it and press Play.',
     ],
   },
@@ -400,12 +452,26 @@ export const FAQS = [
   },
   {
     q: 'Why has my floor moved?',
-    a: 'Because the world has been set to a liquid rather than to solid ground, in '
-      + '"The fluid it moves through". That turns the floor into a *surface*, with three '
-      + 'and a half metres of water below it and a bed under that. Things fall into it '
-      + 'rather than onto it, and come to rest either at the surface or on the bottom, '
-      + 'depending on their density. Set it back to solid ground to put the floor back '
-      + 'at the top.',
+    a: 'Because the world underfoot is a fluid rather than a solid, set in "The surface" '
+      + '(tap below the line). That turns the floor into a *surface*, with three and a half '
+      + 'metres of liquid below it and a bed under that. Things fall into it rather than onto '
+      + 'it, and come to rest either at the surface or on the bottom, depending on their '
+      + 'density. Choose Solid to put the floor back at the top.',
+  },
+  {
+    q: 'Why do two objects slide differently on the same floor?',
+    a: 'Because friction belongs to the pair of materials touching, not to the floor alone. '
+      + 'Rubber on dry concrete grips at μs 1.0; steel on the same concrete grips less. Each '
+      + 'object is paired with the floor by its own material, and the surface panel lists the '
+      + 'μ for each. Where nobody has published a figure for a pair, the value is an estimate '
+      + 'from the two materials and says so.',
+  },
+  {
+    q: 'What is the sag at the bottom left?',
+    a: 'How far the planet\'s surface curves away from a straight line across the width you '
+      + 'are looking at. On Earth, across a few metres, it is a few millionths of a metre — '
+      + 'far below a pixel, which is why the ground looks flat. Tap it for the radius, and '
+      + 'zoom out to watch it grow.',
   },
   {
     q: 'How far under the surface should something float?',
@@ -438,7 +504,8 @@ export const CONCEPTS = [
   {
     name: 'The sidebar changes it, the page reports it',
     what: 'Everything on the right is something you set. Everything on the left is the '
-      + 'experiment answering back. Nothing in the middle is both.',
+      + 'experiment answering back. Full screen, the same holds: tap a thing to set it, '
+      + 'and the drawing answers.',
   },
   {
     name: 'Reality, model, assumption, approximation',
@@ -504,17 +571,35 @@ export const FEATURES = [
       + 'what you just found.',
   },
   {
-    name: 'The world can be made of water',
-    where: 'Step 5 · "The fluid it moves through"',
-    what: 'Set what the world is made of to a liquid and the floor goes away. Things '
-      + 'fall into it rather than onto it, and you can watch buoyancy arrive at the '
-      + 'surface instead of starting out already applied.',
+    name: 'Underfoot can be solid, fluid or nothing',
+    where: 'From step 4 · tap below the line, or "The surface"',
+    what: 'Solid is a floor, made of a material you choose. Fluid is no floor: things fall in '
+      + 'and settle by density, so buoyancy in the fluid above and the fluid below can be compared. '
+      + 'Vacuum takes the planet away entirely.',
   },
   {
-    name: 'The drawing takes the keyboard',
-    where: 'Step 6 · "Take the controls"',
-    what: 'Click the drawing and the arrow keys drive the object instead of scrolling the page. '
-      + 'Click away and they belong to the page again.',
+    name: 'Friction belongs to the pair',
+    where: 'From step 4 · "The surface", and each wall',
+    what: 'The floor and every wall have a material, every object has one, and μ is that of '
+      + 'the pair touching. Pairs with no published figure are estimated and marked so.',
+  },
+  {
+    name: 'The sag across the view',
+    where: 'Interactive · the chip at the bottom left',
+    what: 'How far the planet curves away from straight across what you can see. Tap it for '
+      + 'the radius; zoom out and the number grows.',
+  },
+  {
+    name: 'A boulder grows into a planet',
+    where: 'Step 2 · the globe button',
+    what: 'A thousand tonnes swings underneath and grows to a world in about eight seconds, its '
+      + 'mass counting up in tonnes while the object above it stays exactly as it was.',
+  },
+  {
+    name: 'Steer with the keys, or a joystick',
+    where: 'Step 6 · the controller button, or "Take the controls"',
+    what: 'Click the drawing and the keyboard\'s arrow keys drive the object instead of scrolling the page. '
+      + 'On a phone a joystick for either hand does the same, pushing harder the further you push it.',
   },
   {
     name: 'Draw your own track',
@@ -595,8 +680,21 @@ export const categories = () => [...new Set(HOWTOS.map((h) => h.category))];
  */
 export const WHATS_NEW = {
   title: "What's new",
-  version: '1.26.0',
+  version: '1.27.0',
   body: [
+    ['Solid, fluid or nothing underfoot',
+      'Tap below the surface line, or the word there such as "Wood \u25be". Choose Solid and a '
+      + 'material, Fluid and a liquid \u2014 water, honey, glycerol or oil \u2014 or Vacuum, which '
+      + 'takes the planet away. The tilt is in the same panel, with a Level button.'],
+    ['Grow a planet from a boulder',
+      'On step 2 the globe button grows the second mass, a thousand tonnes, into a planet over '
+      + 'about eight seconds, its mass counting up in tonnes.'],
+    ['A joystick on phones',
+      'On the playground, the controller button picks how to steer. On a phone that includes a '
+      + 'joystick for your left or right hand.'],
+    ['The sag, and the small print, tidied',
+      'The planet\'s curve across your view is a chip at the bottom left \u2014 tap it for the '
+      + 'radius \u2014 and it lines up with the grid size. The guide\'s sections fold to their headings.'],
     ['Friction comes from both materials',
       'The floor now has a material of its own \u2014 asphalt, concrete, wood, steel, glass or ice '
       + '\u2014 and so does every wall. Each object grips it by its own material, so a rubber ball '

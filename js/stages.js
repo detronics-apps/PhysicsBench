@@ -41,7 +41,7 @@ import { fluidById } from './drag.js';
 import { describeWorld, uniformFieldValid, everydayComparison } from './gravitation.js';
 import { isRealWall, wall as makeWall, MAX_WALLS } from './segments.js';
 import { facing } from './orient.js';
-import { fmtFixed } from './format.js';
+import { fmtFixed, fmtTonnes } from './format.js';
 
 /** How many objects one scene may hold, cannon shots included. */
 export const MAX_OBJECTS = 10;
@@ -177,11 +177,12 @@ export const STAGES = [
       + 'limit set by how hard the surfaces are pressed together — which is the '
       + 'normal force again. Past that limit it lets go and drops to a lower '
       + 'value, which is why a stuck object lurches when it finally moves.',
-    watch: 'Tilt the ground under "The world it is on" and watch the normal '
-      + 'force shrink as the leftover along the slope grows. Push gently and '
-      + 'watch friction match you exactly, then push past the static limit and '
-      + 'watch it fall. Switch the world to deep space and the floor, the '
-      + 'weight and the normal force all go together.',
+    watch: 'Tilt the ground under "The surface" and watch the normal force '
+      + 'shrink as the leftover along the slope grows. Push gently and watch '
+      + 'friction match you exactly, then push past the static limit and watch '
+      + 'it fall. Change what the floor is made of and each object grips it by '
+      + 'its own material. Make the world a vacuum and the floor, the weight '
+      + 'and the normal force all go together.',
   },
   {
     id: 'fluid',
@@ -624,7 +625,8 @@ export function build(stageId, p) {
       id: 'other',
       kind: 'ball',
       shapeId: 'sphere',
-      label: `${fmtFixed(other.mass, other.mass < 10 ? 2 : 0)} kg`,
+      // "1,000 t", not "1000000 kg".
+      label: fmtTonnes(other.mass),
       mass: other.mass,
       radius: other.size / 2,
       diameter: other.size,
@@ -835,7 +837,8 @@ export function applyLive(world, p, features, { stageId } = {}) {
         diameter: other.size,
         area: other.area,
         volume: other.volume,
-        label: `${fmtFixed(other.mass, other.mass < 10 ? 2 : 0)} kg`,
+        // "1,000 t", not "1000000 kg".
+      label: fmtTonnes(other.mass),
         pos: atStart ? vec(p.otherX, 0) : b.pos,
       };
     }

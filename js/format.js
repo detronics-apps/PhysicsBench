@@ -207,3 +207,33 @@ export function quantity(value, unit, { decimals = 2, direction = null } = {}) {
   const head = `${fmtFixed(value, decimals)} ${unit}`;
   return direction ? `${head} ${direction}` : head;
 }
+
+const SUPER = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
+const power = (n) => String(n).split('').map((c) => SUPER[c] ?? c).join('');
+const grouped = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+/**
+ * A big mass in tonnes, in words a reader can say out loud.
+ *
+ * "1,000 t", "3.2 million t", "5.97 × 10²¹ t" — not "1.00e+6 kg", which is a
+ * number for a computer. Below a tonne it falls back to kilograms.
+ */
+export function fmtTonnes(kg) {
+  if (!Number.isFinite(kg)) return '—';
+  const t = kg / 1000;
+  if (t < 1) return `${fmtFixed(kg, kg < 10 ? 2 : 0)} kg`;
+  if (t < 1e6) return `${grouped(t)} t`;
+  if (t < 1e9) return `${(t / 1e6).toPrecision(3)} million t`;
+  if (t < 1e12) return `${(t / 1e9).toPrecision(3)} billion t`;
+  if (t < 1e15) return `${(t / 1e12).toPrecision(3)} trillion t`;
+  const e = Math.floor(Math.log10(t));
+  return `${(t / 10 ** e).toPrecision(3)} × 10${power(e)} t`;
+}
+
+/** A distance from metres to thousands of kilometres: "8.6 m", "140 m", "12.0 km", "6,370 km". */
+export function fmtDistance(m) {
+  if (!Number.isFinite(m)) return '—';
+  if (m < 1000) return `${m < 10 ? m.toPrecision(2) : grouped(m)} m`;
+  const km = m / 1000;
+  return `${km < 100 ? km.toPrecision(3) : grouped(km)} km`;
+}

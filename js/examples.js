@@ -39,7 +39,7 @@ export const EXAMPLES = [
     title: 'A crate on a slope',
     blurb: 'Friction takes exactly the value needed to hold it — until it cannot.',
     watch: 'It is not sliding, and nothing is holding it but friction. Tilt the '
-      + 'ground under "The world it is on" and watch the friction arrow grow to '
+      + 'ground under "The surface" and watch the friction arrow grow to '
       + 'match: it is never more than it has to be. Past about 27° it runs out '
       + 'of grip and lets go — and then drops from μs 0.5 to μk 0.3, which is '
       + 'why it does not creep away but lurches.',
@@ -118,14 +118,15 @@ export const EXAMPLES = [
         + 'here, not because anything chose that number but because that is what '
         + 'is left over.',
       tryThis: [
-        'Drag the tilt under "The world it is on" up one degree at a time and '
+        'Tap the ground and drag the tilt up one degree at a time and '
         + 'watch the friction arrow grow to match. It is never longer than it '
         + 'has to be.',
         'Keep going past 27°. The crate lets go — and the friction arrow does '
         + 'not vanish, it *drops*, because sliding friction is weaker than the '
         + 'static kind that was holding it.',
-        'Set the surface to "steel on steel, oiled" and try again. It lets go at '
-        + '8.5°, on the same crate, with the same weight.',
+        'Make the floor ice and try again. Pine on ice grips at about μs 0.22, '
+        + 'so it lets go at about 12° — the same crate, the same weight, a '
+        + 'different pair of materials.',
         'Change the mass. The angle it slips at does not move — which is the '
         + 'surprising part, and worth sitting with.',
       ],

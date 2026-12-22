@@ -123,3 +123,15 @@ test('a length that is not a number says so rather than printing NaN', () => {
     assert.equal(fmtLength(bad), '—', `fmtLength(${String(bad)})`);
   }
 });
+
+import { fmtTonnes, fmtDistance } from '../js/format.js';
+
+test('big masses read in tonnes a reader can say out loud', () => {
+  assert.equal(fmtTonnes(1e6), '1,000 t');
+  assert.equal(fmtTonnes(3.2e9), '3.20 million t');
+  assert.equal(fmtTonnes(5.972e24), '5.97 × 10²¹ t');
+  assert.equal(fmtTonnes(16), '16 kg');
+  assert.equal(fmtDistance(8.6), '8.6 m');
+  assert.equal(fmtDistance(6.371e6), '6,371 km');
+  assert.equal(fmtDistance(12000), '12.0 km');
+});

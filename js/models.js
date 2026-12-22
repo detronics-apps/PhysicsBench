@@ -459,8 +459,9 @@ export const APPROXIMATIONS = Object.fromEntries([
   ),
   entry(
     'indicative-mu', 'approximation', 'Friction coefficients are indicative',
-    'The μ values offered are typical textbook figures for the named pair of '
-      + 'materials.',
+    'μ is looked up for the pair of materials touching: a published textbook '
+      + 'figure where one exists, and an estimate from the two materials — marked '
+      + 'as one — where none does.',
     'They are the right order of magnitude and show the right behaviour.',
     'Published values for the same pair can differ by more than a factor of two '
       + 'depending on surface finish, cleanliness and contact pressure. A real '

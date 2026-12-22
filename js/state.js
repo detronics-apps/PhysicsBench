@@ -31,8 +31,12 @@ import { LEVEL_IDS, LAYOUTS } from './levels.js';
 import { ACHIEVEMENTS } from './achievements.js';
 
 const KEY = 'physics-bench';
-/** Liquids that can be the world underfoot. Everything else runny is the fluid above. */
-export const UNDERFOOT_LIQUIDS = ['water'];
+/**
+ * Liquids that can be the world underfoot: every real liquid, so the fluid
+ * above and the fluid below can be compared for buoyancy. Not air or the
+ * atmosphere — a gas underfoot is no different from no floor.
+ */
+export const UNDERFOOT_LIQUIDS = ['water', 'honey', 'glycerol', 'oil'];
 
 export const STATE_VERSION = 3;
 
@@ -212,9 +216,16 @@ export const defaults = () => ({
     pushSeconds: 2,
 
     // The second mass, before it is a world.
-    otherMass: 1000,
-    otherSize: 1,
-    otherX: 4,
+    /*
+     * A thousand tonnes: a boulder the size of a house, so the pull it exerts
+     * is small but not invisible, and the growth into a planet starts from
+     * something that is already big. Sized as rock (about 3,000 kg/m³) — a
+     * thousand tonnes in a one-metre ball would be denser than anything on
+     * Earth — and far enough off that the two do not overlap.
+     */
+    otherMass: 1e6,
+    otherSize: 8.6,
+    otherX: 10,
 
     /*
      * Which world the bench is on. `space` takes away the floor and the field
@@ -371,6 +382,13 @@ export const defaults = () => ({
      * which is a mode you cannot leave.
      */
     layout: null,
+
+    /*
+     * Which hand the on-screen joystick is for, on a phone: 'left', 'right',
+     * or null for not chosen (right). A fact about the person holding this
+     * device, so like the layout it is kept out of share links.
+     */
+    joystick: null,
 
     /*
      * Which graph is kept on screen in Interactive, or null for none.
@@ -606,8 +624,7 @@ export function migrate(incoming) {
       muK: Math.min(clamp(b.muK, 0, 5, d.muK), clamp(b.muS, 0, 5, d.muS)),
 
       fluidId: oneOf(b.fluidId, FLUID_IDS, d.fluidId),
-      // Underfoot is solid or water. Honey, oil and the rest are only ever the
-      // fluid everything moves through, above the line.
+      // Underfoot is solid or a liquid; a gas underfoot is just no floor.
       surfaceFluidId: oneOf(b.surfaceFluidId, ['solid', ...UNDERFOOT_LIQUIDS], d.surfaceFluidId),
 
       restitution: clamp(b.restitution, 0, 1, d.restitution),
@@ -637,6 +654,7 @@ export function migrate(incoming) {
       level: oneOf(incoming.ui?.level, LEVEL_IDS, base.ui.level),
       // Anything unrecognised reads as "not chosen", so the screen decides.
       layout: oneOf(incoming.ui?.layout, LAYOUTS, null),
+      joystick: oneOf(incoming.ui?.joystick, ['left', 'right'], null),
       // Not checked against the step's graphs here: which groups exist
       // depends on the step, and a graph that is not on this one simply
       // does not draw.
@@ -838,7 +856,7 @@ function portable() {
   return {
     ...state,
     transport: { ...state.transport, playing: false, scrubT: null },
-    ui: { ...state.ui, layout: null },
+    ui: { ...state.ui, layout: null, joystick: null },
   };
 }
 

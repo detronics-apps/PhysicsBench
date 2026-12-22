@@ -124,3 +124,19 @@ test('the status line says what is happening, including when nothing is', () => 
   assert.match(controlStatus({ mode: 'keyboard', force: { x: 0, y: 0 }, body, keys: new Set(), engaged: true }), /arrow keys|WASD/);
   assert.match(controlStatus({ mode: 'keyboard', force: { x: 20, y: 0 }, body, keys: new Set(['d']), engaged: true }), /10\.00 m\/s²/);
 });
+
+import { stickForce } from '../js/control.js';
+
+test('the joystick steers like the keys, but in proportion and capped at the ring', () => {
+  const body = { pos: { x: 0, y: 0 }, mass: 2 };
+  const full = controlForce({ mode: 'keyboard', body, stick: { x: 1, y: 0 }, strength: 10 });
+  assert.ok(Math.abs(full.x - 20) < 1e-9 && Math.abs(full.y) < 1e-9, 'full right is the keys\' full thrust');
+  const half = stickForce({ x: 0, y: 0.5 }, { mass: 2, strength: 10 });
+  assert.ok(Math.abs(half.y - 10) < 1e-9, 'halfway is half');
+  const over = stickForce({ x: 3, y: 4 }, { mass: 1, strength: 10 });
+  assert.ok(Math.abs(Math.hypot(over.x, over.y) - 10) < 1e-9, 'never past the ring');
+  assert.equal(stickForce({ x: 0.02, y: 0 }), stickForce(null), 'a resting thumb is nothing');
+  // With the stick at rest, the keys still work.
+  const keys = controlForce({ mode: 'keyboard', body, keys: new Set(['ArrowUp']), stick: { x: 0, y: 0 }, strength: 10 });
+  assert.ok(keys.y > 0);
+});

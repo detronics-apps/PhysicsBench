@@ -129,15 +129,33 @@ export function keyboardForce(keys, { mass = 1, strength = 10 } = {}) {
  * and so a mode that produces nothing produces exactly zero rather than
  * something small and mysterious.
  */
-export function controlForce({ mode, body, pointer, keys, strength = 20, pressed = false }) {
+export function controlForce({ mode, body, pointer, keys, stick = null, strength = 20, pressed = false }) {
   if (!body || body.fixed) return ZERO;
   if (mode === 'mouse') {
     return mouseForce({ pos: body.pos, target: pointer, mass: body.mass, strength, pressed });
   }
   if (mode === 'keyboard') {
-    return keyboardForce(keys, { mass: body.mass, strength });
+    const held = stickForce(stick, { mass: body.mass, strength });
+    return held === ZERO ? keyboardForce(keys, { mass: body.mass, strength }) : held;
   }
   return ZERO;
+}
+
+/**
+ * The on-screen joystick: the same steering as the keys, for a phone.
+ *
+ * `stick` is the knob's offset from centre as a fraction of the ring, y up.
+ * Unlike a key it is proportional — push it halfway and you get half the
+ * thrust — and it is capped at the ring, so it can never ask for more than
+ * the strength the keys would.
+ */
+export function stickForce(stick, { mass = 1, strength = 10 } = {}) {
+  if (!stick) return ZERO;
+  const x = Number(stick.x) || 0;
+  const y = Number(stick.y) || 0;
+  const amount = Math.min(1, Math.hypot(x, y));
+  if (amount < 0.08) return ZERO; // a resting thumb is not a command
+  return scale(norm(vec(x, y)), amount * Math.max(0, strength) * Math.max(1e-9, mass));
 }
 
 /**

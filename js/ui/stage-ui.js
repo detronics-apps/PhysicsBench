@@ -45,6 +45,11 @@ const ICON_PATHS = {
   home: ['M4 11.5L12 5l8 6.5', 'M6.5 10v9h11v-9'],
   pan: ['M12 3v18', 'M3 12h18', 'M9 6l3-3 3 3', 'M9 18l3 3 3-3', 'M6 9l-3 3 3 3', 'M18 9l3 3-3 3'],
   trash: ['M4 7h16', 'M9 7V4.5h6V7', 'M6.5 7l1 12.5h9l1-12.5', 'M10 11v5.5', 'M14 11v5.5'],
+  globe: ['M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18', 'M3 12h18', 'M12 3c3 3.2 3 14.8 0 18', 'M12 3c-3 3.2-3 14.8 0 18'],
+  controller: [
+    'M7 8h10a4 4 0 0 1 3.9 4.9l-.9 3.6a2.4 2.4 0 0 1-4.2.9L14 15h-4l-1.8 2.4a2.4 2.4 0 0 1-4.2-.9l-.9-3.6A4 4 0 0 1 7 8z',
+    'M8 10.5v3', 'M6.5 12h3', 'M15.5 11.5h.01', 'M17.5 13h.01',
+  ],
 };
 
 function icon(name) {
@@ -254,6 +259,27 @@ export function stageFurniture({ state, actions }) {
     items: addItems,
   }) : null;
 
+  /*
+   * Grow the second mass into a planet — its own button on step two, because
+   * it is the one thing that step builds up to, and a button in a panel is a
+   * button only the curious find.
+   */
+  const grow = actions.canGrow ? el('button', {
+    class: 'corner__btn', type: 'button', 'data-field': 'corner:grow',
+    title: 'Grow the second mass into a planet', 'aria-label': 'Grow the second mass into a planet',
+    on: { click: () => actions.growPlanet() },
+  }, icon('globe')) : null;
+
+  /*
+   * How to take control of the object, on the playground: the same choices as
+   * the panel, offered where the hands already are.
+   */
+  const controls = actions.controlItems?.length ? menuFor('control', {
+    label: icon('controller'),
+    title: 'Take control of the object',
+    items: actions.controlItems,
+  }) : null;
+
   const menu = menuFor('menu', {
     label: '☰',
     title: 'What is on the bench, the arrows, and how this works',
@@ -386,7 +412,7 @@ export function stageFurniture({ state, actions }) {
      * of reading the grid.
      */
     el('div', { class: 'zoom-said', hidden: true, 'aria-live': 'polite' }),
-    el('div', { class: 'stage-ui__cluster stage-ui__cluster--tl' }, [levels, steps, add].filter(Boolean)),
+    el('div', { class: 'stage-ui__cluster stage-ui__cluster--tl' }, [levels, steps, add, grow, controls].filter(Boolean)),
     height,
     el('div', { class: 'stage-ui__cluster stage-ui__cluster--tr' }, [menu, leave]),
     /*
@@ -593,8 +619,11 @@ export function renderStageUI(host, spec) {
   const keepHeight = isField && oldHeight?.contains(active) ? oldHeight : null;
   if (keepHeight) keepHeight.remove();
 
+  const edges = [...host.querySelectorAll('.edge-word, .edge-sag')];
+  for (const node of edges) node.remove();
   clear(host);
   for (const node of stageFurniture(spec)) host.appendChild(node);
+  for (const node of edges) host.appendChild(node);
   host.appendChild(satellites(spec.actions));
   if (keepHeight) host.querySelector('.readout-height')?.replaceWith(keepHeight);
 
@@ -655,4 +684,144 @@ export function showHeight(host, reading) {
   if (document.activeElement !== input) {
     input.value = reading.value < 10 ? reading.value.toFixed(2) : reading.value.toFixed(1);
   }
+}
+
+/*
+ * Whether the sag chip is showing its full explanation, across rebuilds.
+ */
+let horizonOpen = false;
+
+/**
+ * The words either side of the surface line, and the planet's sag, as buttons.
+ *
+ * "Wood ▾" says two things at once: what the ground is made of, and that it
+ * can be changed — the ▾ is the part a phone needs, with no pointer to hover.
+ * A tap opens the same panel as tapping the ground itself. The sag shows one
+ * number, the one that changes as you zoom, and explains itself when tapped.
+ *
+ * Called on every paint, because they follow the line as the view moves and
+ * the sag as the planet grows. So each is made once and then only has its
+ * words and position written: a button rebuilt sixty times a second is a
+ * button that cannot be pressed.
+ */
+export function renderEdgeWords(host, spec) {
+  if (!host) return;
+  const m = spec.media;
+  const word = (where, text, tip, go) => {
+    let node = host.querySelector(`.edge-word--${where}`);
+    if (!text || !m) { node?.remove(); return; }
+    if (!node) {
+      node = el('button', {
+        class: `edge-word edge-word--${where}`, type: 'button', 'data-field': `edge:${where}`,
+        on: { click: () => node.onGo?.() },
+      }, [el('span', { class: 'edge-word__text' }), el('span', { class: 'edge-word__caret', 'aria-hidden': 'true', text: '▾' })]);
+      host.appendChild(node);
+    }
+    node.onGo = go;
+    const label = node.querySelector('.edge-word__text');
+    if (label.textContent !== text) label.textContent = text;
+    node.title = tip;
+    node.setAttribute('aria-label', `${text}. ${tip}`);
+    // From the stage's top; the overlay starts --space-2 below it.
+    node.style.top = `calc(${Math.round(m.lineY)}px - var(--space-2))`;
+  };
+  word('above', m?.above, 'Click to change what the air is made of', spec.openAir);
+  word('below', m?.below, 'Click to change what the ground is made of', spec.openGround);
+
+  const h = spec.horizon;
+  let box = host.querySelector('.edge-sag');
+  if (!h) { box?.remove(); return; }
+  if (!box) {
+    box = el('div', { class: 'edge-sag' }, [
+      el('p', { class: 'edge-sag__more', hidden: true }),
+      el('button', {
+        class: 'edge-sag__chip', type: 'button', 'data-field': 'edge:sag',
+        on: {
+          click: () => {
+            horizonOpen = !horizonOpen;
+            paintSag(box);
+          },
+        },
+      }),
+    ]);
+    host.appendChild(box);
+  }
+  box.facts = h;
+  paintSag(box);
+}
+
+function paintSag(box) {
+  const h = box.facts;
+  const chip = box.querySelector('.edge-sag__chip');
+  const more = box.querySelector('.edge-sag__more');
+  if (chip.textContent !== h.short) chip.textContent = h.short;
+  chip.title = h.full;
+  chip.setAttribute('aria-expanded', String(horizonOpen));
+  box.classList.toggle('is-open', horizonOpen);
+  more.hidden = !horizonOpen;
+  if (more.textContent !== h.full) more.textContent = h.full;
+}
+
+/**
+ * The on-screen joystick, for steering on a phone.
+ *
+ * Kept outside the overlay, which is rebuilt on every render: a joystick
+ * rebuilt under a thumb drops the thumb — removing an element releases its
+ * pointer capture — so this one is made once and only moved when the side
+ * changes. A finger on it never pans or zooms the view, and Play and the
+ * other buttons stay usable with the other hand.
+ */
+let stickNode = null;
+export function renderJoystick(wrap, { side, onStick }) {
+  if (!wrap) return;
+  if (!side) {
+    stickNode?.remove();
+    stickNode = null;
+    return;
+  }
+  if (stickNode && stickNode.dataset.side === side && stickNode.isConnected) return;
+  stickNode?.remove();
+
+  const knob = el('div', { class: 'joystick__knob' });
+  const arrows = svg('svg', { class: 'joystick__arrows', viewBox: '0 0 100 100', 'aria-hidden': 'true' },
+    ['M50 8l-7 9h14z', 'M50 92l-7-9h14z', 'M8 50l9-7v14z', 'M92 50l-9-7v14z'].map((d) => svg('path', { d })));
+  const node = el('div', {
+    class: `joystick joystick--${side}`, 'data-side': side, 'data-field': 'joystick',
+    role: 'application', 'aria-label': 'Joystick: drag to steer the object',
+  }, [arrows, knob]);
+
+  let active = null;
+  const move = (event) => {
+    const box = node.getBoundingClientRect();
+    const ring = box.width / 2;
+    let dx = (event.clientX - (box.left + ring)) / ring;
+    let dy = (event.clientY - (box.top + ring)) / ring;
+    const far = Math.hypot(dx, dy);
+    if (far > 1) { dx /= far; dy /= far; }
+    knob.style.transform = `translate(${(dx * 36).toFixed(1)}px, ${(dy * 36).toFixed(1)}px)`;
+    onStick(dx, -dy);
+  };
+  const stop = () => {
+    active = null;
+    knob.style.transform = '';
+    node.classList.remove('is-held');
+    onStick(0, 0);
+  };
+  node.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    active = event.pointerId;
+    // Capture keeps the drag even when the thumb slides off the ring; a
+    // browser that refuses it still steers, it just stops at the edge.
+    try { node.setPointerCapture?.(event.pointerId); } catch { /* see above */ }
+    node.classList.add('is-held');
+    move(event);
+  });
+  node.addEventListener('pointermove', (event) => { if (event.pointerId === active) move(event); });
+  node.addEventListener('pointerup', (event) => { if (event.pointerId === active) stop(); });
+  node.addEventListener('pointercancel', (event) => { if (event.pointerId === active) stop(); });
+  node.addEventListener('lostpointercapture', () => { if (active !== null) stop(); });
+
+  wrap.appendChild(node);
+  stickNode = node;
 }

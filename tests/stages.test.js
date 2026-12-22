@@ -839,6 +839,9 @@ test('the shape changes nothing about the motion until there is something to act
     ...defaults().bench, worldMode: 'space', fluidId: 'vacuum',
     pushForce: 12, pushAngleDeg: 20, pushSeconds: 2, v0: 0,
     objects: [], walls: [], cannons: [], mass: 2,
+    // The second mass is a thousand-tonne boulder 8.6 m across; parked well
+    // out of the path, so what is measured is the shape and nothing else.
+    otherX: 60,
   };
   const after = (shapeId, stage) => {
     const p = { ...base, shapeId };

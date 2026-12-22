@@ -1172,5 +1172,7 @@ test('the drawing names the fluid above the line and below it', () => {
   const main = read('../js/main.js');
   const fn = main.match(/function mediaNames\(\) \{[\s\S]*?\n\}/)[0];
   assert.match(fn, /'Solid ground'/);
-  assert.match(fn, /if \(!f\?\.has\('fluid'\)/, 'only from the step where the fluid is a choice');
+  assert.match(fn, /if \(!f\.has\('friction'\) && !f\.has\('fluid'\)\) return null;/,
+    'from the step where what the ground is made of is a choice');
+  assert.match(fn, /above: f\.has\('fluid'\)/, 'and the word above only once the fluid is');
 });

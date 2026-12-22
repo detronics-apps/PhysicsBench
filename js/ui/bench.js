@@ -147,6 +147,10 @@ export function sheet(ctx, target) {
    * stands on, or falls into. The surface panel already leads with what the
    * world is made of, so it is the whole of the ground's panel.
    */
+  if (target?.kind === 'sky' && ctx.space && f.has('ground')) {
+    const fluid = f.has('fluid') ? fluidSection(ctx, object)?.querySelector('.section__body') : null;
+    return [underfootField(ctx, object), ...(fluid ? [...fluid.childNodes] : [])].filter(Boolean);
+  }
   if (target?.kind === 'ground') {
     const floor = f.has('ground') && !ctx.space ? surfaceSection(ctx, object) : null;
     const body = floor?.querySelector('.section__body');
@@ -532,13 +536,15 @@ function otherMassSection(ctx) {
   const comparison = everydayComparison(p.mass, p.otherMass, Math.abs(p.otherX));
 
   return section('The second mass', [
-    numberField('Mass', p.otherMass, (v) => set('otherMass', v), {
-      unit: 'kg', min: 0.001, max: 1e30, step: 100, key: 'otherMass',
+    // In tonnes: it starts at a thousand of them, and 1,000,000 kg is a number
+    // to count the zeros of.
+    numberField('Mass', p.otherMass / 1000, (v) => set('otherMass', v * 1000), {
+      unit: 't', min: 0.000001, max: 1e27, step: 100, key: 'otherMass',
       info: 'Both masses appear in G·m₁·m₂/r², so doubling either one doubles the '
         + 'pull. Neither is "the one doing the pulling".',
     }),
     sliderField('Size', p.otherSize, (v) => set('otherSize', v), {
-      min: 0.1, max: 6, step: 0.1, key: 'otherSize', format: (v) => `${fmtFixed(v, 1)} m`,
+      min: 0.1, max: 20, step: 0.1, key: 'otherSize', format: (v) => `${fmtFixed(v, 1)} m`,
     }),
     sliderField('How far away', p.otherX, (v) => set('otherX', v), {
       min: 1, max: 40, step: 0.5, key: 'otherX',
@@ -657,32 +663,6 @@ function worldSection(ctx) {
         + 'above — which is why a small dense world can out-pull a huge fluffy one.',
     }),
 
-    /*
-     * The tilt of the ground, and what tilting it does to the weight.
-     *
-     * This belongs with the world rather than in a panel of its own: the slope
-     * is a fact about the ground you are standing on, in the same way its
-     * gravity is, and reading "surface gravity" and "tilt" as two unrelated
-     * settings in two places made the surface look like a separate object that
-     * had arrived from somewhere. Only shown where there is a floor to tilt.
-     */
-    f.has('ground') && !ctx.space ? sliderField('Tilt', p.slopeDeg, (v) => set('slopeDeg', v), {
-      min: -60, max: 60, step: 1, key: 'slopeDeg',
-      format: (v) => `${v}°`,
-      info: 'Tilt the ground and only part of the weight presses into it. The rest '
-        + 'is left over along the slope, and that leftover is what makes things '
-        + 'slide — which is why the normal force shrinks as the tilt grows.',
-      hint: 'A positive angle rises to the right, so downhill is to the left.',
-    }) : null,
-    at('advanced') && f.has('ground') && !ctx.space ? el('div', { class: 'dims' }, [
-      el('dt', { text: 'Weight' }),
-      el('dd', { text: `${fmtFixed(p.mass * world.g, 2)} N` }),
-      el('dt', { text: 'Pressing into the surface' }),
-      el('dd', { text: `${fmtFixed(p.mass * world.g * Math.cos((p.slopeDeg * Math.PI) / 180), 2)} N` }),
-      el('dt', { text: 'Left over, along the slope' }),
-      el('dd', { text: `${fmtFixed(Math.abs(p.mass * world.g * Math.sin((p.slopeDeg * Math.PI) / 180)), 2)} N` }),
-    ]) : null,
-
     placement,
 
   ].filter(Boolean), { key: 'world' });
@@ -697,11 +677,22 @@ function surfaceSection(ctx, object) {
   const liquidUnder = p.surfaceFluidId && p.surfaceFluidId !== 'solid';
   const custom = p.surfaceMaterial === 'custom';
   const showSliders = f.has('friction') && custom && !liquidUnder;
+  // A tilted lake bed is not on offer: with a liquid underfoot the tilt goes.
+  const showTilt = !liquidUnder;
   // This object's own pair, for the figures below.
   const own = floorFriction(p, p.materialId);
 
   return section('The surface', [
     underfootField(ctx, object),
+    showTilt ? tiltField(ctx) : null,
+    showTilt && at('advanced') ? el('div', { class: 'dims' }, [
+      el('dt', { text: 'Weight' }),
+      el('dd', { text: `${fmtFixed(weight, 2)} N` }),
+      el('dt', { text: 'Pressing into the surface' }),
+      el('dd', { text: `${fmtFixed(weight * Math.cos(rad), 2)} N` }),
+      el('dt', { text: 'Left over, along the slope' }),
+      el('dd', { text: `${fmtFixed(Math.abs(weight * Math.sin(rad)), 2)} N` }),
+    ]) : null,
     // Water underfoot has no friction to speak of; it has buoyancy instead.
     f.has('friction') && !liquidUnder && !custom ? frictionPairs(ctx) : null,
     showSliders ? sliderField('Static friction μs', p.muS, (v) => set('muS', v), {
@@ -752,43 +743,65 @@ function surfaceSection(ctx, object) {
 function underfootField(ctx, object) {
   const { params: p, setMany, at } = ctx;
   const f = ctx.features;
-  if (!f.has('ground') || ctx.space) return null;
+  if (!f.has('ground')) return null;
   const friction = f.has('friction');
-  const liquids = f.has('fluid') ? UNDERFOOT_LIQUIDS.map(fluidById).filter(Boolean) : [];
-  if (!friction && !liquids.length) return null;
+  const canFluid = f.has('fluid');
+  const canVacuum = f.has('space');
+  if (!friction && !canFluid && !canVacuum) return null;
 
-  const liquid = p.surfaceFluidId && p.surfaceFluidId !== 'solid' ? fluidById(p.surfaceFluidId) : null;
-  const solid = friction
-    ? SURFACE_MATERIALS.map((m) => ({ value: m.id, label: m.label }))
-    : [{ value: 'solid', label: 'Solid ground' }];
-  const custom = friction && (at('advanced') || p.surfaceMaterial === 'custom')
-    ? [{ value: 'custom', label: 'Custom μ — a value of my own' }]
-    : [];
-  const value = liquid ? liquid.id : (friction ? p.surfaceMaterial : 'solid');
+  const liquid = !ctx.space && p.surfaceFluidId && p.surfaceFluidId !== 'solid' ? fluidById(p.surfaceFluidId) : null;
+  const kind = ctx.space ? 'vacuum' : liquid ? 'fluid' : 'solid';
 
-  return selectField('What the world is made of',
-    [...solid, ...custom, ...liquids.map((x) => ({ value: x.id, label: x.label }))],
-    value,
-    (v) => {
-      if (UNDERFOOT_LIQUIDS.includes(v)) setMany({ surfaceFluidId: v });
-      else if (v === 'solid') setMany({ surfaceFluidId: 'solid' });
-      else setMany({ surfaceFluidId: 'solid', surfaceMaterial: v });
-    }, {
-      key: 'surfaceFluidId',
-      hint: liquid
-        ? `Below the line is ${liquid.label.toLowerCase()} at ${liquid.density} kg/m³, and there `
-          + 'is nothing to stand on. The object falls in and settles where its own density '
-          + `puts it — ${object.density < liquid.density
+  /*
+   * First the kind of thing, then which one.
+   *
+   * Solid is a floor, and friction is worked out from what it is made of.
+   * Fluid is no floor at all: things fall in and settle by density, so the
+   * fluid above and the fluid below can be compared, and friction does not
+   * come into it. Vacuum takes the planet away — no floor and no gravity.
+   */
+  const kindField = selectField('What the world is made of', [
+    { value: 'solid', label: 'Solid' },
+    canFluid ? { value: 'fluid', label: 'Fluid' } : null,
+    canVacuum ? { value: 'vacuum', label: 'Vacuum — no planet' } : null,
+  ].filter(Boolean), kind, (v) => {
+    if (v === 'vacuum') setMany({ worldMode: 'space' });
+    else if (v === 'fluid') setMany({ worldMode: 'planet', surfaceFluidId: liquid?.id || 'water' });
+    else setMany({ worldMode: 'planet', surfaceFluidId: 'solid' });
+  }, {
+    key: 'worldKind',
+    hint: kind === 'vacuum'
+      ? 'No planet: no floor and no gravity. Choose Solid or Fluid to bring it back.'
+      : kind === 'fluid'
+        ? 'No floor and no friction. Things fall in and settle where their density puts them.'
+        : friction
+          ? 'A floor to stand on. Each object grips it by its own material.'
+          : 'A floor to stand on.',
+  });
+  if (kind === 'vacuum') return kindField;
+
+  if (kind === 'fluid') {
+    return el('div', { class: 'underfoot' }, [kindField, selectField('Which fluid',
+      UNDERFOOT_LIQUIDS.map(fluidById).filter(Boolean).map((x) => ({ value: x.id, label: x.label })),
+      liquid.id, (v) => setMany({ surfaceFluidId: v }), {
+        key: 'surfaceFluidId',
+        hint: `${liquid.label} is ${liquid.density} kg/m³, and there is nothing to stand on. `
+          + `The object falls in and settles where its own density puts it — ${object.density < liquid.density
             ? `at ${fmtFixed(object.density, 0)} kg/m³ it is lighter than that, so it will float, `
               + `with ${fmtFixed((object.density / liquid.density) * 100, 0)}% of it under the surface`
-            : `at ${fmtFixed(object.density, 0)} kg/m³ it is denser than that, so it will sink`}.`
-        : friction
-          ? 'Friction belongs to the pair of materials touching, so each object grips this '
-            + 'floor according to what it is made of.'
-          : 'Solid ground. Choose water and the floor goes away: the object falls into it '
-            + 'rather than onto it, and you can watch buoyancy arrive rather than start out '
-            + 'already applied.',
-    });
+            : `at ${fmtFixed(object.density, 0)} kg/m³ it is denser than that, so it will sink`}.`,
+      })]);
+  }
+
+  if (!friction) return kindField;
+  return el('div', { class: 'underfoot' }, [kindField, selectField('Which material', [
+    ...SURFACE_MATERIALS.map((m) => ({ value: m.id, label: m.label })),
+    ...(at('advanced') || p.surfaceMaterial === 'custom' ? [{ value: 'custom', label: 'Custom μ — a value of my own' }] : []),
+  ], p.surfaceMaterial, (v) => setMany({ surfaceMaterial: v }), {
+    key: 'surfaceMaterial',
+    hint: 'Friction belongs to the pair of materials touching, so each object grips this '
+      + 'floor according to what it is made of.',
+  })]);
 }
 
 /**
@@ -810,6 +823,34 @@ function frictionPairs(ctx) {
         + `μk ${fmtFixed(mu.muK, 2)}${mu.measured ? '' : ' — estimated, no published figure for this pair'}`,
     });
   }));
+}
+
+/**
+ * The tilt of the ground — with the ground, where tapping the surface finds it.
+ *
+ * It used to live with the world's gravity, on the grounds that both are facts
+ * about where you stand. But the reader taps the ground to change the ground,
+ * and a tilt that is somewhere else is a tilt nobody finds.
+ *
+ * Snaps to level within two degrees of it, and Level does it in one press:
+ * coming back to exactly flat by dragging was luck, as it was for wall curves.
+ */
+function tiltField(ctx) {
+  const { params: p, set } = ctx;
+  const snap = (v) => (Math.abs(v) <= 2 ? 0 : v);
+  return el('div', { class: 'tilt' }, [
+    sliderField('Tilt', p.slopeDeg, (v) => set('slopeDeg', snap(v)), {
+      min: -60, max: 60, step: 1, key: 'slopeDeg',
+      format: (v) => (v === 0 ? 'level' : `${v}°`),
+      info: 'Tilt the ground and only part of the weight presses into it. The rest '
+        + 'is left over along the slope, and that leftover is what makes things '
+        + 'slide — which is why the normal force shrinks as the tilt grows.',
+      hint: 'A positive angle rises to the right, so downhill is to the left.',
+    }),
+    p.slopeDeg !== 0 ? buttonRow([
+      button('Level', () => set('slopeDeg', 0), { small: true, title: 'Make the ground flat again' }),
+    ]) : null,
+  ].filter(Boolean));
 }
 
 function fluidSection(ctx, object) {

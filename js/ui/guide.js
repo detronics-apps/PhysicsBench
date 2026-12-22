@@ -19,12 +19,34 @@ import {
   guideMatches, howtoText, faqText, featureText, categories,
 } from '../guide.js';
 
-/** A heading and a line saying what the block below it is for. */
-const block = (title, note, kids) => el('section', { class: 'guide__block' }, [
-  el('h3', { class: 'guide__heading', text: title }),
-  note ? el('p', { class: 'guide__note', text: note }) : null,
-  ...kids,
-]);
+/*
+ * Which sections are open, across visits to the page in one session.
+ */
+const openBlocks = new Set();
+
+/**
+ * A heading and a line saying what the block below it is for.
+ *
+ * On the page each one folds to its heading, so the four of them fit on one
+ * screen and the reader opens the one they came for. Full screen there is
+ * less to scroll past and no sidebar beside it, so they stay open.
+ */
+const block = (title, note, kids, { collapsible = false } = {}) => {
+  const body = [note ? el('p', { class: 'guide__note', text: note }) : null, ...kids].filter(Boolean);
+  if (!collapsible) {
+    return el('section', { class: 'guide__block' }, [el('h3', { class: 'guide__heading', text: title }), ...body]);
+  }
+  const node = el('details', { class: 'guide__block guide__fold', open: openBlocks.has(title) ? '' : null }, [
+    el('summary', { class: 'guide__summary', 'data-field': `guide:fold:${title}` }, [
+      el('h3', { class: 'guide__heading', text: title }),
+    ]),
+    ...body,
+  ]);
+  node.addEventListener('toggle', () => {
+    if (node.open) openBlocks.add(title); else openBlocks.delete(title);
+  });
+  return node;
+};
 
 const tile = (name, what, where = null) => el('div', { class: 'guide__tile' }, [
   el('div', { class: 'guide__tile-name', text: name }),
@@ -125,6 +147,25 @@ export function guidePage(actions) {
   search.addEventListener('input', apply);
   apply();
 
+  const fold = { collapsible: !!actions.collapsible };
+  const blocks = {
+    howtos: block('How do I…', 'Pick a task. The steps name the control, so there is nothing to work out.',
+      [picker, steps], fold),
+    faqs: block('Questions', null, [results.faqs], fold),
+    features: block('Worth knowing', 'The things you would not find from a label.', [results.features], fold),
+    ideas: block('The ideas behind it', 'Five things that make the rest of the app obvious.',
+      [el('div', { class: 'guide__grid' }, CONCEPTS.map((c) => tile(c.name, c.what)))], fold),
+  };
+  // A search opens every folded section that has something matching it.
+  if (fold.collapsible) {
+    search.addEventListener('input', () => {
+      if (!search.value.trim()) return;
+      blocks.howtos.open = !picker.disabled;
+      blocks.faqs.open = !results.faqs.querySelector('.muted');
+      blocks.features.open = results.features.childElementCount > 0;
+    });
+  }
+
   return el('section', { class: 'guide' }, [
     el('div', { class: 'prompt' }, [
       el('p', { class: 'prompt__meta', text: 'How to use' }),
@@ -140,15 +181,10 @@ export function guidePage(actions) {
 
     el('div', { class: 'guide__searchbar' }, [search, counts]),
 
-    block('How do I…', 'Pick a task. The steps name the control, so there is nothing to work out.',
-      [picker, steps]),
-
-    block('Questions', null, [results.faqs]),
-
-    block('Worth knowing', 'The things you would not find from a label.', [results.features]),
-
-    block('The ideas behind it', 'Five things that make the rest of the app obvious.',
-      [el('div', { class: 'guide__grid' }, CONCEPTS.map((c) => tile(c.name, c.what)))]),
+    blocks.howtos,
+    blocks.faqs,
+    blocks.features,
+    blocks.ideas,
 
   ].filter(Boolean));
 }

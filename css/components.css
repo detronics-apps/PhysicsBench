@@ -2318,3 +2318,118 @@ html[data-layout='interactive'][data-page='bench'] .unlock {
 
 /* The cannons' buttons sit clear of the first cannon too. */
 .object-edit + .object-edit { margin-top: var(--space-3); }
+
+/* ===========================================================================
+ * The words either side of the surface line, and the planet's sag — as
+ * buttons, in one column with the grid size, 12 px in from the stage's edge.
+ * The overlay itself is inset by --space-2, hence the arithmetic.
+ * ======================================================================== */
+
+html[data-layout='interactive'][data-page='bench'] #stage .scene__media,
+html[data-layout='interactive'][data-page='bench'] #stage .scene__sag { display: none; }
+
+.edge-word {
+  position: absolute;
+  left: calc(12px - var(--space-2) - var(--space-1));
+  display: inline-flex; align-items: center; gap: 3px;
+  min-height: 26px;
+  padding: 0 var(--space-1);
+  border: 0; border-radius: var(--radius-sm, 6px);
+  background: none;
+  color: var(--text-dim);
+  font: 600 12px/1 var(--font);
+  text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 2px var(--bg);
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Above the line hangs from it; below the line sits under it. */
+.edge-word--above { transform: translateY(calc(-100% - 1px)); }
+.edge-word--below { transform: translateY(2px); }
+.edge-word__caret { font-size: 10px; opacity: 0.8; }
+.edge-word:hover { color: var(--text); }
+.edge-word:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 1px; }
+/* A finger is wider than 26 px: the target reaches past the visible word. */
+.edge-word::after, .edge-sag__chip::after { content: ''; position: absolute; inset: -9px -4px; }
+
+.edge-sag {
+  position: absolute;
+  left: calc(12px - var(--space-2) - var(--space-2));
+  bottom: calc(28px - var(--space-2));
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1);
+  max-width: min(320px, 70%);
+  pointer-events: auto;
+}
+.edge-sag__chip {
+  position: relative;
+  min-height: 26px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+  color: var(--text-dim);
+  font: 600 12px/1 var(--font);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.edge-sag__chip:hover, .edge-sag.is-open .edge-sag__chip { color: var(--text); border-color: var(--accent); }
+.edge-sag__more {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow-lg);
+  color: var(--text);
+  font: 13px/1.45 var(--font);
+}
+
+/* ===========================================================================
+ * The joystick: a nearly see-through ring with four arrows and a thumb knob.
+ * Bottom corner of the stage, moved in towards the middle so the view buttons
+ * on the right edge stay reachable; the left-hand one mirrors it, and both sit
+ * above the grid size and the sag chip.
+ * ======================================================================== */
+
+.joystick {
+  position: absolute;
+  bottom: 72px;
+  width: 128px; height: 128px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--text) 22%, transparent);
+  background: color-mix(in srgb, var(--panel) 22%, transparent);
+  z-index: 11;
+  touch-action: none;
+  user-select: none; -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.joystick--right { right: calc(var(--space-2) + 44px + var(--space-4, 16px)); }
+.joystick--left { left: calc(var(--space-2) + 44px + var(--space-4, 16px)); }
+.joystick__arrows { position: absolute; inset: 0; width: 100%; height: 100%; fill: color-mix(in srgb, var(--text) 35%, transparent); }
+.joystick__knob {
+  position: absolute; left: 50%; top: 50%;
+  width: 52px; height: 52px; margin: -26px 0 0 -26px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  transition: transform 120ms ease-out;
+}
+.joystick.is-held { background: color-mix(in srgb, var(--panel) 35%, transparent); }
+.joystick.is-held .joystick__knob { transition: none; background: color-mix(in srgb, var(--accent) 45%, transparent); }
+@media (prefers-reduced-motion: reduce) { .joystick__knob { transition: none; } }
+
+/* The guide's sections fold to their headings on the page. */
+.guide__fold > .guide__summary {
+  display: flex; align-items: center; gap: var(--space-2);
+  cursor: pointer; list-style: none;
+  min-height: 44px;
+}
+.guide__fold > .guide__summary::-webkit-details-marker { display: none; }
+.guide__fold > .guide__summary::before {
+  content: '▸'; color: var(--text-dim); font-size: 14px; transition: transform 120ms;
+}
+.guide__fold[open] > .guide__summary::before { transform: rotate(90deg); }
+.guide__fold > .guide__summary .guide__heading { margin: 0; }
+.guide__fold > .guide__summary:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; border-radius: var(--radius-sm, 6px); }
+@media (prefers-reduced-motion: reduce) { .guide__fold > .guide__summary::before { transition: none; } }

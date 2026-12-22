@@ -36,7 +36,7 @@ import { controlForce } from './control.js';
 import { describe as describeObject, shapeById } from './shapes.js';
 import { surfaceGravity, worldById } from './gravitation.js';
 import { fluidById } from './drag.js';
-import { fmtFixed, fmtLength } from './format.js';
+import { fmtFixed, fmtLength, fmtTonnes, fmtDistance } from './format.js';
 import { boxWalls, MAX_WALLS, wall as makeWall, isRealWall } from './segments.js';
 import { EXAMPLES, exampleState } from './examples.js';
 import { galleryPage } from './ui/gallery.js';
@@ -61,12 +61,13 @@ import { createRecorder, record, frameAt, endTime, trailAt } from './recorder.js
 
 import {
   renderScene, sceneLegend, sceneCamera, autoView, boxView, VIEW_W,
+  horizonFacts, horizonText, formatBig, mediaLineY,
 } from './ui/scene-svg.js';
 import { renderGraph } from './ui/graph-svg.js';
 import { renderInspector, renderTotals, renderBodyPicker } from './ui/inspector.js';
 import { renderTransport, transportNote } from './ui/transport.js';
 import {
-  renderStageUI, placeSatellites, sheetOpen, setSheet, showHeight,
+  renderStageUI, renderJoystick, renderEdgeWords, placeSatellites, sheetOpen, setSheet, showHeight,
 } from './ui/stage-ui.js';
 import { hitTest, sectionsFor } from './targets.js';
 import {
@@ -79,7 +80,7 @@ import { cannonName } from './ui/bench.js';
 
 /** Bumped on every release. Read it before debugging anything: a stale cache
  *  serving yesterday's build has cost more time here than any actual bug. */
-export const APP_VERSION = '1.26.0';
+export const APP_VERSION = '1.27.0';
 
 const dom = {};
 let sim = { scenario: null, world: null, recorder: createRecorder(), key: '' };
@@ -96,6 +97,8 @@ const clock = { last: 0, raf: 0, frame: 0 };
 const input = {
   pointer: null,
   keys: new Set(),
+  // The on-screen joystick's knob, as a fraction of its ring, y up.
+  stick: { x: 0, y: 0 },
   drawing: null,
   // A pan in progress: where in the world the drag started.
   panning: null,
@@ -872,11 +875,29 @@ function rebuild() {
  * appear not to move for nine tenths of the run and then fill the screen in the
  * last frame.
  */
-const GROWTH = { seconds: 3.4, slide: 0.28 };
+/*
+ * Eight seconds: a second and a half to swing underneath, six and a half to
+ * grow. It spans about eighteen orders of magnitude, and at three and a half
+ * seconds that read as a jump rather than as growth.
+ */
+const GROWTH = { seconds: 8, slide: 1.5 / 8 };
 let growth = null;
 
 const easeInOut = (u) => (u < 0.5 ? 2 * u * u : 1 - ((-2 * u + 2) ** 2) / 2);
 const geometric = (from, to, k) => from * ((to / from) ** k);
+
+/*
+ * Steady in the middle, eased only at the ends: a trapezoid of speed. Every
+ * tenfold step of the growth then takes the same time — 1,000 t to 10,000 t
+ * looks like 10¹⁸ t to 10¹⁹ t — where an ease-in-out raced through the middle
+ * decades and lingered at the ends.
+ */
+function steady(u, ease = 0.12) {
+  const v = 1 / (1 - ease);
+  if (u < ease) return (v * u * u) / (2 * ease);
+  if (u > 1 - ease) return 1 - (v * (1 - u) ** 2) / (2 * ease);
+  return v * (u - ease / 2);
+}
 
 /** The scene part-way through the growth, as an ordinary world. */
 function growthWorld(u) {
@@ -900,7 +921,7 @@ function growthWorld(u) {
   const surfaceY = -(object.support + Math.max(0, p.dropHeight));
 
   const sliding = u < GROWTH.slide;
-  const k = easeInOut(sliding ? u / GROWTH.slide : (u - GROWTH.slide) / (1 - GROWTH.slide));
+  const k = sliding ? easeInOut(u / GROWTH.slide) : steady((u - GROWTH.slide) / (1 - GROWTH.slide));
 
   const radius = sliding ? r0 : geometric(r0, p.planetRadius, k);
   const mass = sliding ? p.otherMass : geometric(p.otherMass, p.planetMass, k);
@@ -966,7 +987,9 @@ function growthWorld(u) {
           // above it to a constant size on screen — the whole point of watching.
           kind: sliding ? 'ball' : 'planet',
           shapeId: 'sphere',
-          label: sliding ? `${fmtFixed(p.otherMass, 0)} kg` : `${mass.toExponential(2)} kg`,
+          // Its mass, as it grows, in words — the number the reader is watching.
+          label: fmtTonnes(sliding ? p.otherMass : mass),
+          name: 'The second mass',
           mass,
           radius,
           diameter: radius * 2,
@@ -995,12 +1018,8 @@ function growthCaption(frame) {
       + 'planet on the other end.';
   }
   const g = surfaceGravity(frame.mass, frame.radius);
-  // Metres while it is metres. "0.000500 km" is a number that has forgotten
-  // what it is describing.
-  const across = frame.radius >= 1000
-    ? `${(frame.radius / 1000).toPrecision(3)} km`
-    : `${frame.radius.toPrecision(3)} m`;
-  return `Growing: ${frame.mass.toExponential(2)} kg at a radius of ${across} gives `
+  const across = fmtDistance(frame.radius);
+  return `Growing: ${fmtTonnes(frame.mass)} at a radius of ${across} gives `
     + `${g < 0.01 ? g.toExponential(2) : fmtFixed(g, 4)} m/s² at its surface. The object `
     + 'above it has not moved and has not changed size. Only the mass under it is '
     + 'changing, and the same G·m₁·m₂/r² is doing all of it.';
@@ -1513,7 +1532,7 @@ export function render({ controls = true } = {}) {
      * place to find out. Each page needs a couple of functions and says so.
      */
     const page = state.page === 'guide'
-      ? guidePage({ showBench, showWelcome: () => openWelcome() })
+      ? guidePage({ showBench, showWelcome: () => openWelcome(), collapsible: !interactive() })
       : state.page === 'achievements'
         ? achievementsPage({ showBench, showGuide },
           state.ui.found, achievementGroups, ACHIEVEMENTS)
@@ -1700,6 +1719,11 @@ export function render({ controls = true } = {}) {
     open = null;
   }
 
+  renderJoystick(dom.stageUI.parentElement, {
+    side: joystickSide(),
+    // Read by the stepper on its next step; while paused it waits for Play.
+    onStick: (x, y) => { input.stick = { x, y }; },
+  });
   renderStageUI(dom.stageUI, {
     state,
     /*
@@ -1716,6 +1740,9 @@ export function render({ controls = true } = {}) {
       showGuide,
       showAchievements,
       leave: () => setLayout('page'),
+      controlItems: controlItems(),
+      canGrow: !growth && !!sim.scenario?.features?.has('second-mass') && !sim.scenario.features.has('planet'),
+      growPlanet,
       openSheet: openSheetAt,
       closeSheet: () => { setSheet(null); render(); },
       grabMove,
@@ -2664,16 +2691,90 @@ function openSheetAt(sectionId) {
  */
 function mediaNames() {
   const f = sim.scenario?.features;
-  if (!f?.has('fluid') || !f.has('ground') || sim.scenario?.space) return null;
+  if (!f?.has('ground') || sim.scenario?.space) return null;
+  // The word below from the step where what the ground is made of is a
+  // choice; the word above from the step where the fluid around it is.
+  if (!f.has('friction') && !f.has('fluid')) return null;
   const p = state.bench;
   const below = p.surfaceFluidId && p.surfaceFluidId !== 'solid'
     ? fluidById(p.surfaceFluidId)?.label
     : (f.has('friction') && surfaceMaterialById(p.surfaceMaterial)?.label) || 'Solid ground';
   return {
-    above: fluidById(p.fluidId)?.label || 'Air',
+    above: f.has('fluid') ? fluidById(p.fluidId)?.label || 'Air' : null,
     below,
-    // Canvas units per screen pixel, so the words are sized for the screen.
-    unit: stageShape.w > 0 ? VIEW_W / stageShape.w : 1,
+  };
+}
+
+/** Whether this device steers with a finger rather than a mouse. */
+const touchFirst = () => window.matchMedia?.('(pointer: coarse)')?.matches ?? false;
+
+/**
+ * The ways to take control, for the controller button on the playground.
+ *
+ * A phone has no arrow keys, so it is offered a joystick for either hand in
+ * their place; a computer is offered the keys. Both are the same mode
+ * underneath — "steer it" — so a level built for the keys plays on a phone.
+ */
+function controlItems() {
+  if (!sim.scenario?.features?.has('control')) return [];
+  const c = state.bench.control || {};
+  const side = state.ui.joystick || 'right';
+  const set = (mode, hand) => update((draft) => {
+    draft.bench.control = { ...draft.bench.control, mode };
+    if (hand) draft.ui.joystick = hand;
+  });
+  const touch = touchFirst();
+  return [
+    { label: 'On its own', note: 'Nobody steers: only the forces act', current: c.mode === 'none', field: 'control:none', go: () => set('none') },
+    {
+      label: touch ? 'Follow my finger' : 'Follow the pointer',
+      note: 'Press and hold: it thrusts towards where you are pressing',
+      current: c.mode === 'mouse', field: 'control:mouse', go: () => set('mouse'),
+    },
+    touch ? {
+      label: 'Joystick — left hand', note: 'Bottom left, for steering with your left thumb',
+      current: c.mode === 'keyboard' && side === 'left', field: 'control:stick-left', go: () => set('keyboard', 'left'),
+    } : null,
+    touch ? {
+      label: 'Joystick — right hand', note: 'Bottom right, for steering with your right thumb',
+      current: c.mode === 'keyboard' && side === 'right', field: 'control:stick-right', go: () => set('keyboard', 'right'),
+    } : null,
+    touch ? null : {
+      label: 'Arrow keys or WASD', note: 'Click the drawing, then steer with the keys',
+      current: c.mode === 'keyboard', field: 'control:keys', go: () => set('keyboard'),
+    },
+  ].filter(Boolean);
+}
+
+/** Which side the joystick is on right now, or null when there is none. */
+function joystickSide() {
+  const f = sim.scenario?.features;
+  if (!interactive() || !f?.has('control') || growth) return null;
+  if (state.bench.control?.mode !== 'keyboard' || !touchFirst()) return null;
+  return state.ui.joystick || 'right';
+}
+
+/**
+ * The words either side of the surface line, and the planet's sag, for the
+ * interactive overlay — where they are buttons rather than print.
+ *
+ * Positions come from the drawing just made, converted from canvas units to
+ * screen pixels, so the buttons sit exactly where the words would have been.
+ */
+function edgeLabels() {
+  const unit = stageShape.w > 0 ? VIEW_W / stageShape.w : 1;
+  const names = mediaNames();
+  const line = mediaLineY();
+  const h = horizonFacts();
+  return {
+    media: names && line !== null ? { ...names, lineY: line / unit } : null,
+    horizon: h ? {
+      short: horizonText(h),
+      full: `${h.name}'s radius is ${fmtDistance(h.radius)}. The sag is how far the ground curves `
+        + 'away from a straight line across the width you are looking at: '
+        + `${h.sag < 1e-9 ? 'too small to measure' : formatBig(h.sag)} here. `
+        + 'Zoom out and watch it grow.',
+    } : null,
   };
 }
 
@@ -2782,6 +2883,7 @@ function paint(force = false) {
     viewHeight: stageCanvasHeight(),
     picked: input.picked,
     media: mediaNames(),
+    unit: stageShape.w > 0 ? VIEW_W / stageShape.w : 1,
     pull: pullPreview(),
     selectedId: state.selectedId,
     vectors: state.vectors,
@@ -2792,6 +2894,12 @@ function paint(force = false) {
     control: driving ? state.bench.control : null,
     pressed: input.pressed,
   }));
+  // The words by the surface line and the sag follow this frame's drawing.
+  renderEdgeWords(dom.stageUI, interactive() ? {
+    ...edgeLabels(),
+    openGround: () => openPanelSheet('ground'),
+    openAir: () => openPanelSheet('sky'),
+  } : {});
   /*
    * A drawing sized to its contents must never be magnified to fill the panel.
    * Called after the stage has been replaced, on every render — pitfalls.md #3.
@@ -3344,6 +3452,7 @@ function applyControl(world) {
       body: target,
       pointer: input.pointer,
       keys: input.keys,
+      stick: input.stick,
       strength: wanted.strength,
       pressed: input.pressed,
     })

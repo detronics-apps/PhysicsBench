@@ -246,9 +246,11 @@ test('a layout chosen on a phone never travels in a link or a file', () => {
   assert.equal(migrate({}).ui.layout, null, 'and the default is unchosen');
 });
 
-test('underfoot is solid or water; honey is only ever the fluid above', () => {
-  assert.equal(migrate({ bench: { surfaceFluidId: 'honey' } }).bench.surfaceFluidId, 'solid');
-  assert.equal(migrate({ bench: { surfaceFluidId: 'water' } }).bench.surfaceFluidId, 'water');
+test('underfoot is solid or a liquid; a gas underfoot is no floor at all', () => {
+  for (const id of ['water', 'honey', 'glycerol', 'oil']) {
+    assert.equal(migrate({ bench: { surfaceFluidId: id } }).bench.surfaceFluidId, id);
+  }
+  assert.equal(migrate({ bench: { surfaceFluidId: 'air' } }).bench.surfaceFluidId, 'solid');
   assert.equal(migrate({ bench: { fluidId: 'honey' } }).bench.fluidId, 'honey');
 });
 

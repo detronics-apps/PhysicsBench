@@ -128,6 +128,7 @@ export function renderScene(world, {
   pull = null,
   picked = null,
   media = null,
+  unit = 1,
 } = {}) {
   /*
    * Set first, before any drawing or framing, because everything below reads
@@ -135,6 +136,15 @@ export function renderScene(world, {
    * measured mid-transition can be a few pixels tall, and a canvas 6 units
    * high would put every label on top of every other.
    */
+  /*
+   * Canvas units per screen pixel. The canvas is a fixed width however wide
+   * the screen, so anything that must read at a set size on screen — the
+   * small print at the edges — is sized by this rather than in canvas units,
+   * which made it tiny on a phone and large on a desktop, and drift apart.
+   */
+  PX = unit > 0 ? unit : 1;
+  horizon = null;
+  mediaLine = null;
   VIEW_H = Number.isFinite(viewHeight)
     ? Math.round(Math.min(4000, Math.max(160, viewHeight)))
     : DEFAULT_VIEW_H;
@@ -170,8 +180,16 @@ export function renderScene(world, {
    */
   const topDown = !world.ground && Math.abs(world.env?.field?.y ?? 0) < 1e-9;
 
-  for (const planet of planets) root.appendChild(drawPlanet(cam, planet));
+  /*
+   * The planet's body goes under the grid, its surface line and its words over
+   * it. All of it under, and the grid ran across the surface and the text.
+   */
+  const planetGroups = planets.map((planet) => drawPlanet(cam, planet));
+  for (const g of planetGroups) root.appendChild(g);
   if (view.showGrid !== false) root.appendChild(drawGrid(cam, view.grid));
+  for (const g of planetGroups) {
+    for (const top of [...g.querySelectorAll('.scene__planet-edge')]) root.appendChild(top);
+  }
   if (world.ground) root.appendChild(drawGround(cam, world.ground));
   // The water goes on after the bed, so the strip sits between the surface
   // and the ground rather than over it.
@@ -473,11 +491,16 @@ function drawPlanet(cam, planet) {
     group.appendChild(svg('circle', {
       cx: r(centre.x), cy: r(centre.y), r: r(radiusPx),
       fill: 'var(--ground)', 'fill-opacity': 0.28,
-      stroke: 'var(--ground)', 'stroke-width': 2.5,
+    }));
+    group.appendChild(svg('circle', {
+      class: 'scene__planet-edge',
+      cx: r(centre.x), cy: r(centre.y), r: r(radiusPx),
+      fill: 'none', stroke: 'var(--ground)', 'stroke-width': 2.5,
     }));
     // Only where there is a centre on screen to write it at.
     if (radiusPx > 26 && centre.y > 10 && centre.y < VIEW_H - 10) {
       group.appendChild(svg('text', {
+        class: 'scene__planet-edge',
         x: r(centre.x), y: r(centre.y + 5), 'text-anchor': 'middle',
         fill: 'var(--text-dim)', 'font-size': 12, 'font-weight': 600,
       }, planet.label || ''));
@@ -511,21 +534,46 @@ function drawPlanet(cam, planet) {
     fill: 'var(--ground)', 'fill-opacity': 0.22,
   }));
   group.appendChild(svg('path', {
+    class: 'scene__planet-edge',
     d: path, fill: 'none', stroke: 'var(--ground)', 'stroke-width': 2.5,
   }));
+  /*
+   * The sag, short: the planet's name and the one number that changes as you
+   * zoom. Interactive shows it as a chip that explains itself when tapped; this
+   * line is what the page layout and an exported picture carry.
+   */
+  horizon = { label: planet.label || 'World', name: planet.name || planet.label || 'The world', radius: planet.radius, sag };
   group.appendChild(svg('text', {
-    x: 14, y: VIEW_H - 26, fill: 'var(--text-faint)', 'font-size': 11,
-  }, `${planet.label || 'world'} — radius ${formatBig(planet.radius)}, `
-    + `sag across this view ${sag < 1e-9 ? 'immeasurable' : formatBig(sag)}`));
+    class: 'scene__planet-edge scene__sag',
+    x: r(EDGE * PX), y: r(VIEW_H - 30 * PX), fill: 'var(--text-faint)',
+    'font-size': r(11 * PX), 'font-weight': 600,
+  }, horizonText(horizon)));
 
   return group;
 }
 
-const formatBig = (metres) => {
+/** Inset of the small print from the left edge, in screen pixels. */
+const EDGE = 12;
+let PX = 1;
+let horizon = null;
+let mediaLine = null;
+
+/** Where the surface line crosses the left edge this frame, in canvas units, or null. */
+export const mediaLineY = () => mediaLine;
+
+/** The planet under the bench this frame, if its horizon is drawn: name, radius, sag. */
+export const horizonFacts = () => horizon;
+
+/** "Earth · sag 3.63 µm" */
+export const horizonText = (h) => `${h.label} · sag ${h.sag < 1e-9 ? 'too small to measure' : formatBig(h.sag)}`;
+
+export const formatBig = (metres) => {
   if (metres >= 1e6) return `${(metres / 1e6).toPrecision(3)} thousand km`;
   if (metres >= 1000) return `${(metres / 1000).toPrecision(3)} km`;
-  if (metres >= 0.01) return `${metres.toPrecision(3)} m`;
+  if (metres >= 0.1) return `${metres.toPrecision(3)} m`;
+  if (metres >= 1e-3) return `${(metres * 1e3).toPrecision(3)} mm`;
   if (metres >= 1e-6) return `${(metres * 1e6).toPrecision(3)} µm`;
+  if (metres >= 1e-9) return `${(metres * 1e9).toPrecision(3)} nm`;
   return `${metres.toExponential(2)} m`;
 };
 
@@ -543,7 +591,7 @@ function drawGrid(cam, override = 'auto') {
     group.appendChild(svg('line', { x1: r(a.x), y1: r(a.y), x2: r(b.x), y2: r(b.y), stroke: 'var(--grid)', 'stroke-width': 1 }));
   }
   group.appendChild(svg('text', {
-    x: 8, y: VIEW_H - 8, fill: 'var(--text-faint)', 'font-size': 10,
+    x: r(EDGE * PX), y: r(VIEW_H - 10 * PX), fill: 'var(--text-faint)', 'font-size': r(11 * PX),
   }, `grid: ${fmtLength(step)}`));
   return group;
 }
@@ -577,7 +625,7 @@ function drawMedia(cam, world, media) {
    * five pixels tall. `media.unit` is canvas units per screen pixel, measured
    * by the caller, so these read at 12 px everywhere.
    */
-  const u = media.unit > 0 ? media.unit : 1;
+  const u = PX;
   const box = visibleWorld(cam);
   const x = box.minX;
   const lineY = world.env?.surfaceFluid
@@ -585,10 +633,11 @@ function drawMedia(cam, world, media) {
     : world.ground.y + x * Math.tan(((world.ground.slopeDeg || 0) * Math.PI) / 180);
   const y = toScreen(cam, { x, y: lineY }).y;
   if (!(y > 18 * u && y < VIEW_H - 18 * u)) return null;
+  mediaLine = y;
 
   const group = svg('g', { class: 'scene__media', 'aria-hidden': 'true' });
   const word = (text, at) => svg('text', {
-    x: r(8 * u), y: r(at), fill: 'var(--text-dim)', 'font-size': r(12 * u), 'font-weight': 600,
+    x: r(EDGE * u), y: r(at), fill: 'var(--text-dim)', 'font-size': r(12 * u), 'font-weight': 600,
     'paint-order': 'stroke', stroke: 'var(--bg)', 'stroke-width': r(3 * u), 'stroke-linejoin': 'round',
   }, text);
   if (media.above) group.appendChild(word(media.above, y - 6 * u));

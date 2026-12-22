@@ -103,6 +103,8 @@ export function body(spec = {}) {
     id: spec.id || `b${Math.random().toString(36).slice(2, 8)}`,
     kind,
     label: spec.label || '',
+    // What to call it in a sentence, where the label is a number.
+    name: spec.name || null,
     mass,
     radius,
     // A box is drawn as a rectangle but supported at one point, because
