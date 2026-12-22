@@ -232,6 +232,7 @@ export function createWorld(spec = {}) {
        */
       surfaceFluid: spec.surfaceFluid
         ? {
+          id: spec.surfaceFluid.id ?? null,
           density: Math.max(0, spec.surfaceFluid.density ?? 0),
           viscosity: Math.max(0, spec.surfaceFluid.viscosity ?? 0),
         }
@@ -264,6 +265,7 @@ export function createWorld(spec = {}) {
       // What the floor is made of. With one, μ is looked up for the pair
       // actually touching; without one, muS/muK above apply to everything.
       material: spec.ground?.material ?? null,
+      tint: spec.ground?.tint ?? null,
       // What something that rolls meets instead of μ. A different mechanism,
       // not a smaller version of the same one.
       rolling: Math.max(0, spec.ground?.rolling ?? 0.01),

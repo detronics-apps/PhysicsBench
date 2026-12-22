@@ -43,6 +43,23 @@
   --wall: #6b7d8f;
   --cannon: #8a5a00;
 
+  /*
+   * What the ground, a liquid or a wall is made of, as a faint tone of the
+   * theme's own greys: wood a little browner, ice and water a little bluer.
+   * Enough to tell two walls apart side by side, not enough to compete with
+   * the objects or the force arrows.
+   */
+  --mat-asphalt: #5c6168;
+  --mat-concrete: #8a877e;
+  --mat-wood: #8c6a45;
+  --mat-steel: #5f7690;
+  --mat-glass: #4f8f98;
+  --mat-ice: #6fa3c4;
+  --mat-water: #3d7fb8;
+  --mat-honey: #b8862b;
+  --mat-glycerol: #8098a8;
+  --mat-oil: #9a8a35;
+
   /* The four kinds of statement the app must keep apart. */
   --kind-reality: #1f7a3d;
   --kind-model: #2f6e94;
@@ -79,6 +96,17 @@
     --wall: #8ca0b4;
     --cannon: #e8b45c;
 
+    --mat-asphalt: #7c838b;
+    --mat-concrete: #a19d93;
+    --mat-wood: #b08a62;
+    --mat-steel: #8aa3bf;
+    --mat-glass: #6fb0b8;
+    --mat-ice: #9cc8e2;
+    --mat-water: #5b9fd6;
+    --mat-honey: #d6a443;
+    --mat-glycerol: #a3b6c4;
+    --mat-oil: #c0ae55;
+
     --kind-reality: #6ed08c;
     --kind-model: #9cc4dc;
     --kind-assumption: #e8b45c;
@@ -112,6 +140,17 @@
   --grid: #2a3949;
   --trail: #6b7d8f;
   --wall: #8ca0b4;
+
+  --mat-asphalt: #7c838b;
+  --mat-concrete: #a19d93;
+  --mat-wood: #b08a62;
+  --mat-steel: #8aa3bf;
+  --mat-glass: #6fb0b8;
+  --mat-ice: #9cc8e2;
+  --mat-water: #5b9fd6;
+  --mat-honey: #d6a443;
+  --mat-glycerol: #a3b6c4;
+  --mat-oil: #c0ae55;
   --cannon: #e8b45c;
 
   --kind-reality: #6ed08c;

@@ -184,7 +184,7 @@ export function renderScene(world, {
    * The planet's body goes under the grid, its surface line and its words over
    * it. All of it under, and the grid ran across the surface and the text.
    */
-  const planetGroups = planets.map((planet) => drawPlanet(cam, planet));
+  const planetGroups = planets.map((planet) => drawPlanet(cam, planet, world.env?.surfaceFluid?.id || world.ground?.tint));
   for (const g of planetGroups) root.appendChild(g);
   if (view.showGrid !== false) root.appendChild(drawGrid(cam, view.grid));
   for (const g of planetGroups) {
@@ -461,7 +461,11 @@ function withWalls(box, walls, cannons) {
  * planetary size the sag across a two-metre window is far below a pixel and
  * "the ground" is simply flat. Nothing switches over; the geometry does it.
  */
-function drawPlanet(cam, planet) {
+/** A material's tone, or the plain colour when there is no material to show. */
+const tone = (id, plain) => (id ? `var(--mat-${id})` : plain);
+
+function drawPlanet(cam, planet, tint = null) {
+  const ink = tone(tint, 'var(--ground)');
   const group = svg('g', { class: 'scene__planet' });
   const box = visibleWorld(cam);
   const centre = toScreen(cam, planet.pos);
@@ -490,12 +494,12 @@ function drawPlanet(cam, planet) {
   if (fitsAsCircle) {
     group.appendChild(svg('circle', {
       cx: r(centre.x), cy: r(centre.y), r: r(radiusPx),
-      fill: 'var(--ground)', 'fill-opacity': 0.28,
+      fill: ink, 'fill-opacity': 0.28,
     }));
     group.appendChild(svg('circle', {
       class: 'scene__planet-edge',
       cx: r(centre.x), cy: r(centre.y), r: r(radiusPx),
-      fill: 'none', stroke: 'var(--ground)', 'stroke-width': 2.5,
+      fill: 'none', stroke: ink, 'stroke-width': 2.5,
     }));
     // Only where there is a centre on screen to write it at.
     if (radiusPx > 26 && centre.y > 10 && centre.y < VIEW_H - 10) {
@@ -531,11 +535,11 @@ function drawPlanet(cam, planet) {
 
   group.appendChild(svg('path', {
     d: `${path} L ${r(right.x)} ${VIEW_H} L ${r(left.x)} ${VIEW_H} Z`,
-    fill: 'var(--ground)', 'fill-opacity': 0.22,
+    fill: ink, 'fill-opacity': 0.22,
   }));
   group.appendChild(svg('path', {
     class: 'scene__planet-edge',
-    d: path, fill: 'none', stroke: 'var(--ground)', 'stroke-width': 2.5,
+    d: path, fill: 'none', stroke: ink, 'stroke-width': 2.5,
   }));
   /*
    * The sag, short: the planet's name and the one number that changes as you
@@ -658,11 +662,11 @@ function drawLiquid(cam, env, ground) {
 
   group.appendChild(svg('rect', {
     x: 0, y: r(y), width: VIEW_W, height: r(Math.max(0, bed - y)),
-    fill: 'var(--force-drag)', 'fill-opacity': 0.16,
+    fill: tone(env.surfaceFluid?.id, 'var(--force-drag)'), 'fill-opacity': 0.16,
   }));
   group.appendChild(svg('line', {
     x1: 0, y1: r(y), x2: VIEW_W, y2: r(y),
-    stroke: 'var(--force-drag)', 'stroke-width': 2.5,
+    stroke: tone(env.surfaceFluid?.id, 'var(--force-drag)'), 'stroke-width': 2.5,
   }));
   return group;
 }
@@ -748,11 +752,11 @@ function drawGround(cam, ground) {
 
   group.appendChild(svg('path', {
     d: `M ${r(a.x)} ${r(a.y)} L ${r(b.x)} ${r(b.y)} L ${r(b.x)} ${VIEW_H} L ${r(a.x)} ${VIEW_H} Z`,
-    fill: 'var(--ground)', 'fill-opacity': 0.18,
+    fill: tone(ground.tint, 'var(--ground)'), 'fill-opacity': 0.18,
   }));
   group.appendChild(svg('line', {
     x1: r(a.x), y1: r(a.y), x2: r(b.x), y2: r(b.y),
-    stroke: 'var(--ground)', 'stroke-width': 2.5,
+    stroke: tone(ground.tint, 'var(--ground)'), 'stroke-width': 2.5,
   }));
 
   if (Math.abs(ground.slopeDeg) > 0.5) {
@@ -796,7 +800,7 @@ function drawWalls(cam, walls, picked = -1) {
     group.appendChild(wallStroke(cam, w, a, b));
     for (const end of [a, b]) {
       group.appendChild(svg('circle', {
-        cx: r(end.x), cy: r(end.y), r: 3.2, fill: 'var(--wall)', 'fill-opacity': 0.9,
+        cx: r(end.x), cy: r(end.y), r: 3.2, fill: tone(w.material, 'var(--wall)'), 'fill-opacity': 0.9,
       }));
     }
   });
@@ -816,7 +820,7 @@ function drawWalls(cam, walls, picked = -1) {
  */
 function wallStroke(cam, w, a, b) {
   const ink = {
-    stroke: 'var(--wall)', 'stroke-width': 6, 'stroke-linecap': 'round',
+    stroke: tone(w.material, 'var(--wall)'), 'stroke-width': 6, 'stroke-linecap': 'round',
     'stroke-opacity': 0.85, fill: 'none',
   };
   const arc = arcOf(w);

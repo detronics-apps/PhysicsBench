@@ -584,6 +584,12 @@ export const FEATURES = [
       + 'the pair touching. Pairs with no published figure are estimated and marked so.',
   },
   {
+    name: 'Materials have a tone',
+    where: 'From step 4 · the ground, a liquid, each wall',
+    what: 'Each material is drawn in a faint tone of its own, so a wooden wall next to a steel '
+      + 'one, or water next to honey, can be told apart at a glance.',
+  },
+  {
     name: 'The sag across the view',
     where: 'Interactive · the chip at the bottom left',
     what: 'How far the planet curves away from straight across what you can see. Tap it for '
@@ -680,8 +686,14 @@ export const categories = () => [...new Set(HOWTOS.map((h) => h.category))];
  */
 export const WHATS_NEW = {
   title: "What's new",
-  version: '1.27.0',
+  version: '1.28.0',
   body: [
+    ['You can see what things are made of',
+      'The ground, a liquid underfoot and every wall carry a faint tone of their material: wood '
+      + 'a little browner, steel bluer, ice paler, water blue, honey amber.'],
+    ['Watch the planet grow',
+      'On step 2 the view pulls back as the boulder grows, so the whole ball stays in sight until '
+      + 'it turns into a horizon, then comes back to the object.'],
     ['Solid, fluid or nothing underfoot',
       'Tap below the surface line, or the word there such as "Wood \u25be". Choose Solid and a '
       + 'material, Fluid and a liquid \u2014 water, honey, glycerol or oil \u2014 or Vacuum, which '

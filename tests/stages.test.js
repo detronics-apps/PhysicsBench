@@ -1295,3 +1295,18 @@ test('masses can be added from step two, and each stays from the step it was add
   const ids = build('two-masses', p).world.bodies.map((b) => b.id);
   assert.ok(ids.includes('o3') && !ids.includes('o2'), `step two built ${ids.join(', ')}`);
 });
+
+test('the ground is drawn in its material only once materials are on offer', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { SURFACE_MATERIAL_IDS } = await import('../js/friction.js');
+  const { UNDERFOOT_LIQUIDS } = await import('../js/state.js');
+  const css = readFileSync(new URL('../css/components.css', import.meta.url), 'utf8');
+  for (const id of [...SURFACE_MATERIAL_IDS, ...UNDERFOOT_LIQUIDS]) {
+    // Light, dark by preference, dark by choice.
+    assert.equal(css.split(`--mat-${id}:`).length - 1, 3, `--mat-${id} in all three themes`);
+  }
+  assert.equal(build('planet', { ...P, surfaceMaterial: 'ice' }).world.ground?.tint ?? null, null);
+  assert.equal(build('friction', { ...P, surfaceMaterial: 'ice' }).world.ground.tint, 'ice');
+  assert.equal(build('friction', { ...P, surfaceMaterial: 'custom' }).world.ground.tint, null);
+  assert.equal(build('fluid', { ...P, surfaceFluidId: 'honey' }).world.env.surfaceFluid.id, 'honey');
+});

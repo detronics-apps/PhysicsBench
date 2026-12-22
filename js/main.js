@@ -55,7 +55,7 @@ import {
 import { vec, len, ZERO } from './vec.js';
 import { angleDelta } from './orient.js';
 import {
-  advance, inspect, totals, createWorld, snapshot as snapWorld, elevation,
+  advance, inspect, totals, createWorld, snapshot as snapWorld, elevation, findBody,
 } from './world.js';
 import { createRecorder, record, frameAt, endTime, trailAt } from './recorder.js';
 
@@ -80,7 +80,7 @@ import { cannonName } from './ui/bench.js';
 
 /** Bumped on every release. Read it before debugging anything: a stale cache
  *  serving yesterday's build has cost more time here than any actual bug. */
-export const APP_VERSION = '1.27.0';
+export const APP_VERSION = '1.28.0';
 
 const dom = {};
 let sim = { scenario: null, world: null, recorder: createRecorder(), key: '' };
@@ -1006,7 +1006,34 @@ function growthWorld(u) {
     sliding,
     radius,
     mass,
+    u,
   };
+}
+
+/**
+ * The camera while the planet grows: it pulls back with the ball, then comes
+ * home.
+ *
+ * Held still, the ball filled the screen within a frame and the growth was
+ * over before it could be seen. So the view widens to keep the ball in sight —
+ * three radii across — up to sixty times the starting width, by which point
+ * the ball is far wider than the screen and reads as a curved horizon. Over
+ * the last quarter it eases back to where it started, so step 3 opens on the
+ * object at the size it always was. Interpolated in log space, because the
+ * zoom spans orders of magnitude and a linear blend would snap at one end.
+ */
+function growthView(frame) {
+  const base = growth?.base;
+  if (!base || frame.sliding) return state.view;
+  const object = findBody(frame.world, 'main');
+  const cap = base.span * 60;
+  const wanted = Math.min(cap, Math.max(base.span, frame.radius * 3));
+  const home = frame.u > 0.75 ? easeInOut((frame.u - 0.75) / 0.25) : 0;
+  const span = Math.exp(Math.log(wanted) + (Math.log(base.span) - Math.log(wanted)) * home);
+  // The object high in the frame, so what is under it has room to show.
+  const pulled = (span - base.span) / Math.max(1e-9, cap - base.span);
+  const cy = base.cy + ((object?.pos.y ?? base.cy) - span * 0.3 - base.cy) * Math.min(1, pulled * 4);
+  return { ...state.view, camera: { mode: 'manual', cx: base.cx, cy, span } };
 }
 
 /** What to say about it while it happens. */
@@ -1076,6 +1103,8 @@ function growPlanet() {
   state.transport.playing = false;
   cancelAnimationFrame(clock.raf);
   growth = { started: performance.now() + settle, frame: growthWorld(0) };
+  // Where the camera starts, and comes back to.
+  growth.base = boxView(sceneCamera(growth.frame.world, 'main', state.view).world);
   render();
 
   const finish = () => {
@@ -2887,7 +2916,7 @@ function paint(force = false) {
     pull: pullPreview(),
     selectedId: state.selectedId,
     vectors: state.vectors,
-    view: state.view,
+    view: growth ? growthView(growth.frame) : state.view,
     focusId: 'main',
     pointer: input.pointer,
     drawing: input.drawing,

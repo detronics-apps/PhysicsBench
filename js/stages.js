@@ -666,7 +666,7 @@ export function build(stageId, p) {
     // Only the atmosphere carries one; everything else is uniform.
     fluidProfile: fluid.profile ?? null,
     surfaceFluid: surfaceFluid
-      ? { density: surfaceFluid.density, viscosity: surfaceFluid.viscosity }
+      ? { id: surfaceFluid.id, density: surfaceFluid.density, viscosity: surfaceFluid.viscosity }
       : null,
     surfaceY: 0,
     ground: solidGround
@@ -679,6 +679,8 @@ export function build(stageId, p) {
         muK: p.muK,
         rolling: rollingFor(matchSurface(p.muS, p.muK)),
         material: p.surfaceMaterial === 'custom' ? null : p.surfaceMaterial,
+        // Drawn in its material's tone only once materials are on offer.
+        tint: f.has('friction') && p.surfaceMaterial !== 'custom' ? p.surfaceMaterial : null,
         restitution: p.restitution,
       }
       : null,
@@ -888,7 +890,7 @@ export function applyLive(world, p, features, { stageId } = {}) {
       fluidDensity: fluid.density,
       viscosity: fluid.viscosity,
       surfaceFluid: surfaceFluid
-        ? { density: surfaceFluid.density, viscosity: surfaceFluid.viscosity }
+        ? { id: surfaceFluid.id, density: surfaceFluid.density, viscosity: surfaceFluid.viscosity }
         : null,
       surfaceY: 0,
     },
@@ -902,6 +904,8 @@ export function applyLive(world, p, features, { stageId } = {}) {
         muK: p.muK,
         rolling: rollingFor(matchSurface(p.muS, p.muK)),
         material: p.surfaceMaterial === 'custom' ? null : p.surfaceMaterial,
+        // Drawn in its material's tone only once materials are on offer.
+        tint: f.has('friction') && p.surfaceMaterial !== 'custom' ? p.surfaceMaterial : null,
         restitution: p.restitution,
       }
       : null,

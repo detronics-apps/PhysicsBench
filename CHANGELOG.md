@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.28.0
+
+### You can see what things are made of
+
+The ground, a liquid underfoot, the planet under them and every wall carry a faint tone of their
+material — wood a little browner, steel bluer, ice paler, glass teal, water blue, honey amber,
+oil olive. The tones are drawn from the theme's own greys and have their own dark-mode values, so
+two walls side by side can be told apart without the scene turning colourful. Before step 4,
+where no material is on offer, the ground stays neutral. Exports carry the tones.
+
+### The growth pulls back
+
+The view widens with the growing ball — three radii across, up to sixty times the starting
+width — so the whole ball stays in shot until it is far wider than the screen and reads as a
+curved horizon. Over the last quarter it eases back, and step 3 opens on the object at its usual
+size.
+
 ## 1.27.0
 
 ### Solid, fluid or nothing underfoot
