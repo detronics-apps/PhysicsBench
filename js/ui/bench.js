@@ -31,7 +31,7 @@ import { collisionsOn, collisionsForced } from '../stages.js';
 import { buoyantMass } from '../forces.js';
 import {
   SHAPES, MATERIALS, describe as describeObject, sizeFor, dragComparison, floats,
-  typicalFor, contactKind, materialById, pairBounce, describeBounce, bounceOnFloor,
+  typicalFor, contactKind, materialById, pairBounce, bounceOnFloor,
 } from '../shapes.js';
 import { MAX_CANNONS, PRINT_PARTS, UNDERFOOT_LIQUIDS } from '../state.js';
 import { FLUIDS, fluidById, drag as fluidDrag, terminalSpeed, atmosphereAt } from '../drag.js';
@@ -328,31 +328,10 @@ function objectSection(ctx, object, f) {
      * below uses, and — from step eight — how bouncy this object is when
      * something hits it, which is half of every collision it takes part in.
      */
-    selectField('Material',
-      MATERIALS.map((m) => ({
-        value: m.id,
-        label: at('advanced') ? `${m.label} — ${m.density} kg/m³, bounce ${m.bounce}` : m.label,
-      })),
-      p.materialId, (v) => set('materialId', v), {
-        key: 'materialId',
-        hint: !at('advanced')
-          ? 'What it is made of. Use the button below to give it the mass that '
-            + 'material would actually have at this size.'
-          : f.has('collide')
-          ? `What it is made of. It decides how bouncy every collision this object `
-            + `takes part in is — against another ${materialById(p.materialId).label.toLowerCase()} `
-            + `object that is e ≈ ${fmtFixed(pairBounce(p.materialId, p.materialId), 2)} — and it `
-            + 'supplies the density for the button below. The mass stays whatever you set it to.'
-          : 'Supplies the density for the button below, and from the last step it '
-            + 'also decides how bouncy this object is in a collision. The mass '
-            + 'stays whatever you set it to.',
-      }),
-    buttonRow([
-      button('Set the mass from this material', () => {
-        // A quick way to get a believable mass: pick a density, keep the size.
-        ctx.setMany({ mass: object.volume * materialById(p.materialId).density });
-      }, { small: true, title: 'Mass = volume × density, at the current size' }),
-    ]),
+    ...materialPicker(ctx, {
+      value: p.materialId, key: 'materialId', onPick: (v) => set('materialId', v),
+      setMass: () => ctx.setMany({ mass: object.volume * materialById(p.materialId).density }),
+    }),
   ].filter(Boolean), { key: 'object' });
 }
 
@@ -823,6 +802,82 @@ function underfootField(ctx, object) {
   ].filter(Boolean));
 }
 
+/* Whether the materials table is open, across rebuilds. */
+let materialsOpen = false;
+
+const stiffnessText = (E) => (E >= 1e9
+  ? `${Number((E / 1e9).toPrecision(2))} GPa`
+  : `${Number((E / 1e6).toPrecision(2))} MPa`);
+
+/**
+ * What an object is made of: the names, a table of every material beside
+ * them, the chosen one's properties as short lines, and the mass it would
+ * have at this size.
+ *
+ * One picker for the object, every added object and every cannon's shots, so
+ * the three cannot drift apart.
+ */
+function materialPicker(ctx, { label = 'Material', value, key, onPick, setMass = null }) {
+  const p = ctx.params;
+  const m = materialById(value);
+  const control = select(MATERIALS.map((x) => ({ value: x.id, label: x.label })), value, onPick);
+  control.dataset.field = key;
+
+  const table = el('div', { class: 'pairs-wrap', 'data-field': `${key}:table`, hidden: !materialsOpen }, [
+    el('table', { class: 'pairs' }, [
+      el('thead', {}, el('tr', {}, [
+        el('th', { text: 'Material' }),
+        el('th', { text: 'ρ kg/m³', title: 'Density' }),
+        el('th', { text: 'e', title: 'Bounce against something rigid' }),
+        el('th', { text: 'E', title: 'Stiffness (Young’s modulus)' }),
+      ])),
+      el('tbody', {}, MATERIALS.map((x) => el('tr', { class: x.id === value ? 'is-here' : null }, [
+        el('td', { text: x.label }),
+        el('td', { text: fmtFixed(x.density, x.density < 10 ? 2 : 0) }),
+        el('td', { text: fmtFixed(x.bounce, 2) }),
+        el('td', { text: stiffnessText(x.stiffness) }),
+      ]))),
+    ]),
+    el('p', { class: 'pairs__note', text: 'ρ density · e bounce · E stiffness. Bold: selected.' }),
+  ]);
+  const toggle = el('button', {
+    class: 'pairs__btn', type: 'button', 'data-field': `${key}:list`,
+    title: 'Every material and its properties', 'aria-label': 'Every material and its properties',
+    'aria-expanded': String(materialsOpen),
+    on: {
+      click: (event) => {
+        materialsOpen = !materialsOpen;
+        table.hidden = !materialsOpen;
+        event.currentTarget.setAttribute('aria-expanded', String(materialsOpen));
+      },
+    },
+  }, tableIcon());
+
+  // What is in use for this material where it is now: on a floor, its grip there.
+  const onFloor = ctx.features.has('friction') && !ctx.space
+    && (!p.surfaceFluidId || p.surfaceFluidId === 'solid') && p.surfaceMaterial !== 'custom';
+  const grip = onFloor ? pairFriction(value, p.surfaceMaterial) : null;
+  const floorName = onFloor ? surfaceMaterialById(p.surfaceMaterial).label.toLowerCase() : '';
+  const lines = [
+    `Density = ${fmtFixed(m.density, m.density < 10 ? 2 : 0)} kg/m³`,
+    `Bounce e = ${fmtFixed(m.bounce, 2)}`,
+    `Stiffness E = ${stiffnessText(m.stiffness)}`,
+    grip ? `μs on ${floorName} = ${fmtFixed(grip.muS, 2)}` : null,
+    grip ? `μk on ${floorName} = ${fmtFixed(grip.muK, 2)}` : null,
+    grip ? `Bounce on ${floorName} = ${fmtFixed(bounceOnFloor(value, p.surfaceMaterial) ?? 0, 2)}` : null,
+  ].filter(Boolean);
+
+  return [
+    field(label, el('div', { class: 'mass-field' }, [control, toggle])),
+    el('ul', { class: 'mat-props', 'data-field': `${key}:props` }, lines.map((t) => el('li', { text: t }))),
+    table,
+    setMass ? buttonRow([
+      button('Set the mass from this material', setMass,
+        { small: true, title: 'Mass = volume × density, at the current size' }),
+    ]) : null,
+  ].filter(Boolean);
+}
+
 /* Whether the friction table is open, across sidebar rebuilds. */
 let pairsOpen = false;
 
@@ -1035,12 +1090,14 @@ function objectEditor(ctx, selected) {
         const t = typicalFor(v);
         ctx.setObject(selected.id, { shapeId: v, size: t.size, mass: t.mass });
       }, { key: `o:shape:${selected.id}`, hint: `Sets it to ${typicalFor(selected.shapeId).of}.` }),
-    selectField('Material',
-      MATERIALS.map((x) => ({ value: x.id, label: `${x.label} — bounce ${x.bounce}` })),
-      selected.materialId, (v) => ctx.setObject(selected.id, { materialId: v }), {
-        key: `o:material:${selected.id}`,
-        hint: describeBounce(p.materialId, selected.materialId),
-      }),
+    ...materialPicker(ctx, {
+      value: selected.materialId, key: `o:material:${selected.id}`,
+      onPick: (v) => ctx.setObject(selected.id, { materialId: v }),
+      setMass: () => {
+        const shape = describeObject({ shapeId: selected.shapeId, size: selected.size, mass: selected.mass });
+        ctx.setObject(selected.id, { mass: shape.volume * materialById(selected.materialId).density });
+      },
+    }),
     sliderField('Size', selected.size, (v) => ctx.setObject(selected.id, { size: v }), {
       min: 0.05, max: 4, step: 0.05, key: `o:size:${selected.id}`, format: (v) => `${fmtFixed(v, 2)} m`,
     }),
@@ -1425,12 +1482,10 @@ function cannonShot(ctx, c, i) {
       }),
       selectField('Shot shape', SHAPES.map((x) => ({ value: x.id, label: x.label })), c.shapeId,
         (v) => ctx.setCannon(i, { shapeId: v }), { key: `c:shape:${i}` }),
-      selectField('Shot material',
-        MATERIALS.map((x) => ({ value: x.id, label: `${x.label} — bounce ${x.bounce}` })),
-        c.materialId, (v) => ctx.setCannon(i, { materialId: v }), {
-          key: `c:material:${i}`,
-          hint: describeBounce(ctx.params.materialId, c.materialId),
-        }),
+      ...materialPicker(ctx, {
+        label: 'Shot material', value: c.materialId, key: `c:material:${i}`,
+        onPick: (v) => ctx.setCannon(i, { materialId: v }),
+      }),
       el('div', { class: 'grid-2' }, [
         sliderField('Shot grip μs', c.muS ?? 2, (v) => ctx.setCannon(i, { muS: v }), {
           min: 0, max: 5, step: 0.05, key: `c:muS:${i}`, format: (v) => fmtFixed(v, 2),

@@ -819,21 +819,6 @@ export function bounceOnFloor(materialId, surfaceId) {
   return f ? restitutionPair(m.bounce, m.stiffness, f.bounce, f.stiffness) : null;
 }
 
-/** What that pairing is like, for the hint beside it. */
-export function describeBounce(aId, bId) {
-  const e = pairBounce(aId, bId);
-  const a = materialById(aId).label.toLowerCase();
-  const b = materialById(bId).label.toLowerCase();
-  const kept = Math.round(e * e * 100);
-  if (e < 0.1) {
-    return `${a} on ${b} is e ≈ ${e.toFixed(2)} — very nearly dead. They come away `
-      + 'together and almost all of the kinetic energy goes into deforming them.';
-  }
-  return `${a} on ${b} is e ≈ ${e.toFixed(2)}, so an impact keeps about ${kept}% of the `
-    + 'kinetic energy along the line of the collision. All of the momentum '
-    + 'survives either way.';
-}
-
 // Named rather than positional: an index here means adding a material to the
 // list quietly changes what an unknown id falls back to, which is the kind of
 // bug that survives a test suite by moving the answer and the expectation

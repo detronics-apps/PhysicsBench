@@ -1391,3 +1391,11 @@ test('a bouncing ball comes to rest instead of hopping for ever', () => {
     assert.ok(Math.abs(findBody(w.world, 'main').vel.y) < 1e-6, `${stageId} still moving`);
   }
 });
+
+test('a ball floating at a surface stops bobbing, and the books still close', () => {
+  const p = { surfaceFluidId: 'water', mass: 5.36, size: 0.4, pushSeconds: 0, v0: 0, y0: 1, objects: [], walls: [], cannons: [] };
+  const start = totals(run('collide', p).world).balance;
+  const end = run('collide', p, 30, 1 / 60).world;
+  assert.ok(Math.abs(findBody(end, 'main').vel.y) < 1e-6, 'still bobbing');
+  close(totals(end).balance, start, 0.5);
+});

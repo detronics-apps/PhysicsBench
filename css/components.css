@@ -2533,3 +2533,7 @@ html[data-layout='interactive'][data-page='bench'] #stage .scene__sag { display:
 .pairs tr.is-here td { font-weight: 700; }
 .pairs .is-estimated { font-style: italic; color: var(--text-dim); }
 .pairs__note { margin: var(--space-1) 0 0; font-size: 12px; color: var(--text-dim); }
+.pairs-wrap[hidden] { display: none; }
+/* The chosen material's properties, one short line each. */
+.mat-props { margin: calc(-1 * var(--space-1)) 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.mat-props li { padding: 1px 0; }

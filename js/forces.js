@@ -17,7 +17,7 @@
  * accelerates through the floor.
  */
 
-import { vec, sub, scale, dot, len, norm, perp, sum, ZERO } from './vec.js';
+import { vec, add, sub, scale, dot, len, norm, perp, sum, ZERO } from './vec.js';
 import { submergedFraction, displacedColumn } from './immersion.js';
 import { drag as fluidDrag, atmosphereAt, atmosphereColumn } from './drag.js';
 
@@ -368,6 +368,32 @@ export const springForce = (extension, k) => force('spring', scale(extension, -k
  *   `{ normal, muS, muK }` when the body is resting on a surface, else null.
  *   `normal` is the unit vector pointing away from the surface.
  */
+/**
+ * A body bobbing at a surface makes waves, and the waves carry its energy away.
+ *
+ * That is what stills a floating ball in a few bobs. Drag alone cannot: it goes
+ * as the square of a speed that is getting smaller, so it all but vanishes, and
+ * a ball here bobbed 3 mm for ever. The model has no waves, so their effect is
+ * added as what it is: a resistance to heaving in proportion to the speed, sized
+ * from how stiff the float is (ρ·g × the waterline area) and a damping ratio of
+ * 0.15, the order measured for a floating sphere. Only while it crosses the
+ * surface, and only up and down.
+ */
+const WAVE_DAMPING = 0.15;
+function waveDamping(body, env) {
+  const fluid = env.surfaceFluid;
+  if (!fluid || !(body.volume > 0) || !(body.mass > 0)) return ZERO;
+  const y = body.pos?.y ?? 0;
+  const surfaceY = env.surfaceY ?? 0;
+  const h = 1e-4;
+  // The waterline area, as how fast the volume under the line grows with depth.
+  const waterline = (body.volume
+    * (submergedFraction(body, y - h, surfaceY) - submergedFraction(body, y + h, surfaceY))) / (2 * h);
+  if (!(waterline > 0)) return ZERO;
+  const stiffness = (fluid.density ?? 0) * (env.g ?? 0) * waterline;
+  return vec(0, -2 * WAVE_DAMPING * Math.sqrt(stiffness * body.mass) * (body.vel?.y ?? 0));
+}
+
 export function forcesOn(body, env = {}, contact = null) {
   const mass = Number(body.mass) || 0;
   const velocity = body.vel || ZERO;
@@ -377,7 +403,7 @@ export function forcesOn(body, env = {}, contact = null) {
   const applied = body.applied && len(body.applied) > 0 ? force('applied', body.applied) : null;
   // The fluid the body is in, not the fluid at a point — see `fluidAround`.
   const local = fluidAround(body, env);
-  const drag = local.density > 0 && body.area > 0
+  const flowDrag = local.density > 0 && body.area > 0
     ? dragForce(velocity, {
       density: local.density,
       viscosity: local.viscosity,
@@ -388,6 +414,13 @@ export function forcesOn(body, env = {}, contact = null) {
       wind: env.wind,
     })
     : null;
+  const wave = waveDamping(body, env);
+  let drag = flowDrag;
+  if (len(wave) > 0) {
+    drag = force('drag', add(flowDrag?.vec ?? ZERO, wave),
+      `${flowDrag?.note ? `${flowDrag.note} ` : ''}Plus the waves it makes bobbing at the surface.`);
+    drag.flow = flowDrag?.flow;
+  }
   const extra = (body.extraForces || []).map((f) => force(f.id || 'applied', f.vec, f.note || ''));
   // Buoyancy needs the volume, not the frontal area — a car and a cube of the
   // same width displace very different amounts of fluid.
