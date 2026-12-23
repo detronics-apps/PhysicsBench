@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.33.2
+
+- **A bouncing object comes to rest.** Each bounce is lower by e², and once the rebound is too slow
+  to leave the ground the object settles. Rubber dropped 3 m on the planet stops after about 10 s.
+  On a heavier planet it settles sooner, the same way.
+
 ## 1.33.1
 
 - **Home follows.** The first press fits the object on screen; the second keeps the camera on it,

@@ -692,8 +692,10 @@ export const categories = () => [...new Set(HOWTOS.map((h) => h.category))];
  */
 export const WHATS_NEW = {
   title: "What's new",
-  version: '1.33.1',
+  version: '1.33.2',
   body: [
+    ['Bounces settle',
+      'A bouncing object bounces lower each time and then comes to rest, instead of hopping for ever.'],
     ['Home follows',
       'Press Home once to fit the object, again to keep the camera on it. Press it again to stop.'],
     ['Growing the planet, in view',
