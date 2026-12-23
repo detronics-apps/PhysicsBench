@@ -692,8 +692,12 @@ export const categories = () => [...new Set(HOWTOS.map((h) => h.category))];
  */
 export const WHATS_NEW = {
   title: "What's new",
-  version: '1.33.2',
+  version: '1.33.3',
   body: [
+    ['Every material in a table',
+      'The table button beside any material lists them all: density, bounce, stiffness. The chosen one’s properties show under it.'],
+    ['Floats settle',
+      'Something floating at a surface stops bobbing in a few seconds, as the waves it makes carry the motion away.'],
     ['Bounces settle',
       'A bouncing object bounces lower each time and then comes to rest, instead of hopping for ever.'],
     ['Home follows',

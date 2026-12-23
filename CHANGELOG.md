@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.33.3
+
+- **A materials table.** Every material choice — the object, each added object, each cannon's
+  shots — is a list of names with a table button beside it: density, bounce and stiffness for
+  every material, the chosen one in bold. Under the choice, its properties line by line, and on
+  a floor its grip and bounce there. "Set the mass from this material" is on added objects too.
+- **Floats settle.** A body floating at a surface stops bobbing within a few seconds: the waves a
+  bob would make carry its energy away, counted with fluid resistance in the energy books. A
+  5.36 kg ball in water is still after about 3.5 s.
+
 ## 1.33.2
 
 - **A bouncing object comes to rest.** Each bounce is lower by e², and once the rebound is too slow
